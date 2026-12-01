@@ -716,7 +716,7 @@ async function adminFetch(url, options = {}) {
     });
     if (res.status === 401) {
         sessionStorage.removeItem('tradelab_admin_token');
-        window.location.href = '../connexion/connexion.html'; 
+        window.location.href = '../connexion/'; 
     }
     return res;
 }
