@@ -698,9 +698,156 @@ section h2, .sidebar-widget h3 { font-size: 1.1rem; margin-bottom: 20px; color: 
     color: #F59E0B;
 }
 
-.reglage {
-  margin: 15px 0;
+/* =========================================
+   14. PARAMÈTRES (thèmes + accessibilité)
+   ========================================= */
+
+html.clair {
+    --bg-main: #F4F6FA;
+    --bg-panel: rgba(255, 255, 255, 0.92);
+    --bg-hover: #E8ECF3;
+    --bg-input: #FFFFFF;
+    --text-main: #1E222D;
+    --text-secondary: #5F6673;
+    --border-color: #D5DAE3;
+    --color-up: #067A67;
+    --color-down: #D1202F;
+    --shadow-panel: 0 8px 30px rgba(0, 0, 0, 0.08);
+    --actions-nav-bg: #FFFFFF;
 }
-.reglage label {
-  margin-right: 10px;
+html.clair body { background-image: none; }
+
+html.clair .header-titles h1,
+html.clair .asset-info strong,
+html.clair .mover-info strong,
+html.clair .wl-name,
+html.clair .trader-investir h1,
+html.clair .asset-name,
+html.clair .card .price,
+html.clair .page-title h1,
+html.clair .page-header h1,
+html.clair .news-card-title,
+html.clair .top3-name,
+html.clair .font-medium,
+html.clair .search-box input,
+html.clair .session-fin-name,
+html.clair .session-code-val,
+html.clair .modal-content h2,
+html.clair .mentions-legales h1,
+html.clair .mentions-legales h2,
+html.clair .mentions-legales h3 {
+    color: var(--text-main);
+}
+html.clair .filter-btn { color: var(--text-main); }
+html.clair .filter-btn:hover { color: var(--text-main); }
+html.clair .market-ticker { background-color: #E8ECF3; }
+html.clair .calendar-wrapper iframe { filter: none; }
+html.clair .history { background: rgba(0, 0, 0, 0.05); }
+html.clair .asset-info span,
+html.clair .wl-ticker { background: rgba(0, 0, 0, 0.06); }
+html.clair .tag-badge:first-child { color: #2962FF; }
+
+html.contraste {
+    --bg-main: #000000;
+    --bg-panel: #000000;
+    --bg-hover: #222222;
+    --bg-input: #000000;
+    --text-main: #FFFF00;
+    --text-secondary: #FFFFFF;
+    --border-color: #FFFFFF;
+    --color-primary: #00FFFF;
+    --color-up: #00FF00;
+    --color-down: #FF6666;
+    --actions-nav-bg: #000000;
+}
+html.contraste body { background-image: none; }
+html.contraste a { text-decoration: underline; }
+html.contraste .market-ticker { background-color: #000000; }
+
+html.grand { font-size: 125%; }
+html.tresgrand { font-size: 150%; }
+
+.page-parametres {
+    max-width: 700px;
+    margin: 0 auto;
+}
+
+.carte-param {
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px 25px;
+    margin-bottom: 25px;
+    box-shadow: var(--shadow-panel);
+}
+.carte-param h2 {
+    font-size: 1.1rem;
+    margin: 0 0 5px 0;
+}
+
+.ligne-param {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 15px 0;
+    border-top: 1px solid var(--border-color);
+}
+.ligne-param:first-of-type { border-top: none; }
+.texte-param label { font-weight: 600; }
+.texte-param p {
+    margin: 4px 0 0 0;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.ligne-param select {
+    padding: 8px 12px;
+    background-color: var(--bg-input);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+.ligne-param select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(41, 98, 255, 0.2);
+}
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 28px;
+    flex-shrink: 0;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.curseur {
+    position: absolute;
+    inset: 0;
+    background-color: var(--text-secondary);
+    border-radius: 28px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.curseur::before {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 3px;
+    top: 3px;
+    background-color: #fff;
+    border-radius: 50%;
+    transition: 0.3s;
+}
+.switch input:checked + .curseur { background-color: var(--color-primary); }
+.switch input:checked + .curseur::before { transform: translateX(22px); }
+.switch input:focus-visible + .curseur { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+@media (max-width: 500px) {
+    .ligne-param { flex-direction: column; align-items: flex-start; }
 }

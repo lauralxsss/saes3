@@ -2476,32 +2476,68 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // ===== PARAMÈTRES (thème, langue, accessibilité) =====
 
-const textes = {
-  fr: {
-    trader: "Trader & Investir", actions: "Actions", indices: "Indices",
-    devises: "Devises", actus: "Actus", classement: "Classement",
-    parametres: "Paramètres", connexion: "Connexion", titre: "Paramètres",
-    affichage: "Affichage", theme: "Thème", clair: "Clair", sombre: "Foncé",
-    langue: "Langue", accessibilite: "Accessibilité", taille: "Taille du texte",
-    normal: "Normal", grand: "Grand", tresgrand: "Très grand",
-    contraste: "Contraste élevé", mentions: "Mentions légales",
-    systemes: "Systèmes opérationnels"
-  },
-  en: {
-    trader: "Trade & Invest", actions: "Stocks", indices: "Indices",
-    devises: "Currencies", actus: "News", classement: "Leaderboard",
-    parametres: "Settings", connexion: "Log in", titre: "Settings",
-    affichage: "Display", theme: "Theme", clair: "Light", sombre: "Dark",
-    langue: "Language", accessibilite: "Accessibility", taille: "Text size",
-    normal: "Normal", grand: "Large", tresgrand: "Extra large",
-    contraste: "High contrast", mentions: "Legal notice",
-    systemes: "All systems operational"
-  }
+const dico = {
+  "Trader & Investir ▾": "Trade & Invest ▾",
+  "Trader & Investir": "Trade & Invest",
+  "Actions": "Stocks",
+  "Indices": "Indices",
+  "Devises": "Currencies",
+  "Actus": "News",
+  "Classement": "Leaderboard",
+  "Paramètres": "Settings",
+  "Connexion": "Log in",
+  "Vue d'ensemble": "Overview",
+  "Marchés Ouverts": "Markets Open",
+  "Dépôt virtuel": "Virtual deposit",
+  "Nouveau Trade": "New Trade",
+  "Positions en cours": "Open positions",
+  "Actif": "Asset",
+  "Qté": "Qty",
+  "PRU": "Avg. price",
+  "Cours Actuel": "Current price",
+  "+/- Latente": "Unrealized P/L",
+  "Aucune position en cours. Passez un premier ordre d'achat pour démarrer votre portefeuille.": "No open positions. Place a first buy order to start your portfolio.",
+  "Palmarès du jour": "Today's movers",
+  "Plus fortes hausses": "Top gainers",
+  "Plus fortes baisses": "Top losers",
+  "Actualités": "News",
+  "Chargement des actualités...": "Loading news...",
+  "Votre watchlist est vide. Cliquez sur l'étoile ☆ d'une action dans Trader & Investir pour la suivre ici.": "Your watchlist is empty. Click the ☆ star on a stock in Trade & Invest to follow it here.",
+  "Sentiment du marché": "Market sentiment",
+  "68% Haussier": "68% Bullish",
+  "32% Baissier": "32% Bearish",
+  "Agenda Économique": "Economic calendar",
+  "Calendrier fourni par": "Calendar provided by",
+  "Mentions légales": "Legal notice",
+  "Systèmes opérationnels": "All systems operational",
+  "© 2026 SAE Simulateur Boursier - Équipe 4. Projet étudiant.": "© 2026 SAE Stock Market Simulator - Team 4. Student project.",
+  "Affichage": "Display",
+  "Thème": "Theme",
+  "Clair": "Light",
+  "Foncé": "Dark",
+  "Langue": "Language",
+  "Accessibilité": "Accessibility",
+  "Taille du texte": "Text size",
+  "Grand": "Large",
+  "Très grand": "Extra large",
+  "Contraste élevé": "High contrast"
 };
+
+function traduirePage(langue) {
+  const parcours = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let noeud;
+  while ((noeud = parcours.nextNode())) {
+    if (noeud.original === undefined) noeud.original = noeud.nodeValue;
+    const fr = noeud.original.trim();
+    if (dico[fr]) {
+      noeud.nodeValue = langue === "en" ? noeud.original.replace(fr, dico[fr]) : noeud.original;
+    }
+  }
+}
 
 function lireReglages() {
   return {
-    theme: localStorage.getItem("theme") || "clair",
+    theme: localStorage.getItem("theme") || "sombre",
     langue: localStorage.getItem("langue") || "fr",
     taille: localStorage.getItem("taille") || "normal",
     contraste: localStorage.getItem("contraste") === "oui"
@@ -2510,18 +2546,17 @@ function lireReglages() {
 
 function appliquerReglages() {
   const r = lireReglages();
+  const html = document.documentElement;
 
-  document.body.classList.toggle("sombre", r.theme === "sombre");
-  document.body.classList.toggle("contraste", r.contraste);
-  document.body.classList.remove("grand", "tresgrand");
+  html.classList.toggle("clair", r.theme === "clair");
+  html.classList.toggle("contraste", r.contraste);
+  html.classList.remove("grand", "tresgrand");
   if (r.taille !== "normal") {
-    document.body.classList.add(r.taille);
+    html.classList.add(r.taille);
   }
 
-  document.documentElement.lang = r.langue;
-  document.querySelectorAll("[data-i18n]").forEach(function (el) {
-    el.textContent = textes[r.langue][el.dataset.i18n];
-  });
+  html.lang = r.langue;
+  traduirePage(r.langue);
 }
 
 appliquerReglages();

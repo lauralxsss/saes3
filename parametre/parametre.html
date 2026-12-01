@@ -41,53 +41,66 @@
     </nav>
 
     <div id="app">
-        <main>
-            <header class="dashboard-header">
-                <div class="header-titles">
-                    <h1><i class="fa-solid fa-gear"></i> <span data-i18n="titre">Paramètres</span></h1>
-                </div>
-            </header>
+       <main class="page-parametres">
+    <header class="dashboard-header">
+        <div class="header-titles">
+            <h1><i class="fa-solid fa-gear"></i> Paramètres</h1>
+        </div>
+    </header>
 
-            <section class="sidebar-widget">
-                <h2><i class="fa-solid fa-palette"></i> <span data-i18n="affichage">Affichage</span></h2>
+    <section class="carte-param">
+        <h2><i class="fa-solid fa-palette"></i> Affichage</h2>
 
-                <div class="reglage">
-                    <label for="theme" data-i18n="theme">Thème</label>
-                    <select id="theme">
-                        <option value="clair" data-i18n="clair">Clair</option>
-                        <option value="sombre" data-i18n="sombre">Foncé</option>
-                    </select>
-                </div>
+        <div class="ligne-param">
+            <div class="texte-param">
+                <label for="theme">Thème</label>
+                <p>Choisis entre le mode clair et le mode foncé.</p>
+            </div>
+            <select id="theme">
+                <option value="sombre">Foncé</option>
+                <option value="clair">Clair</option>
+            </select>
+        </div>
 
-                <div class="reglage">
-                    <label for="langue" data-i18n="langue">Langue</label>
-                    <select id="langue">
-                        <option value="fr">Français</option>
-                        <option value="en">English</option>
-                    </select>
-                </div>
-            </section>
+        <div class="ligne-param">
+            <div class="texte-param">
+                <label for="langue">Langue</label>
+                <p>Change la langue du site.</p>
+            </div>
+            <select id="langue">
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+    </section>
 
-            <section class="sidebar-widget">
-                <h2><i class="fa-solid fa-eye"></i> <span data-i18n="accessibilite">Accessibilité</span></h2>
+    <section class="carte-param">
+        <h2><i class="fa-solid fa-eye"></i> Accessibilité</h2>
 
-                <div class="reglage">
-                    <label for="taille" data-i18n="taille">Taille du texte</label>
-                    <select id="taille">
-                        <option value="normal" data-i18n="normal">Normal</option>
-                        <option value="grand" data-i18n="grand">Grand</option>
-                        <option value="tresgrand" data-i18n="tresgrand">Très grand</option>
-                    </select>
-                </div>
+        <div class="ligne-param">
+            <div class="texte-param">
+                <label for="taille">Taille du texte</label>
+                <p>Agrandit le texte pour mieux lire.</p>
+            </div>
+            <select id="taille">
+                <option value="normal">Normal</option>
+                <option value="grand">Grand</option>
+                <option value="tresgrand">Très grand</option>
+            </select>
+        </div>
 
-                <div class="reglage">
-                    <label>
-                        <input type="checkbox" id="contraste">
-                        <span data-i18n="contraste">Contraste élevé</span>
-                    </label>
-                </div>
-            </section>
-        </main>
+        <div class="ligne-param">
+            <div class="texte-param">
+                <label for="contraste">Contraste élevé</label>
+                <p>Fond noir et texte jaune, plus facile à lire.</p>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="contraste">
+                <span class="curseur"></span>
+            </label>
+        </div>
+    </section>
+</main>
     </div>
 
     <footer class="app-footer">
