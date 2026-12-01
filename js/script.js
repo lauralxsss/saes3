@@ -941,11 +941,11 @@ document.addEventListener('DOMContentLoaded', () => {
 // 6. FONCTION : GESTION DE L'AFFICHAGE DU PROFIL (Menu déroulant)
 // ==========================================
 function updateAuthUI() {
-    const loginBtn = Array.from(document.querySelectorAll('a, button, .btn')).find(el => 
-        el.textContent.trim().toLowerCase() === 'connexion' || 
-        el.textContent.trim().toLowerCase() === 'se connecter'
-    );
-    
+    const loginBtn = document.querySelector('.nav-auth button, .nav-auth a')
+        || Array.from(document.querySelectorAll('a, button, .btn')).find(el =>
+            ['connexion', 'se connecter', 'log in'].includes(el.textContent.trim().toLowerCase())
+        );
+
     if (!loginBtn) return;
 
     const adminToken = sessionStorage.getItem('tradelab_admin_token');
@@ -1049,7 +1049,7 @@ function updateAuthUI() {
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     updateAuthUI();
-
+    traduirePage(lireReglages().langue);
     fetchFrenchNews();
     isLive = true;
     marketInterval = setInterval(tickMarket, 2000);
@@ -2520,7 +2520,12 @@ const dico = {
   "Taille du texte": "Text size",
   "Grand": "Large",
   "Très grand": "Extra large",
-  "Contraste élevé": "High contrast"
+  "Contraste élevé": "High contrast",
+"Espace Professeur": "Teacher area",
+  "Mon Portefeuille": "My portfolio",
+  "Déconnexion": "Log out",
+  "Administrateur": "Administrator",
+  "Élève (Simulation)": "Student (Simulation)"
 };
 
 function traduirePage(langue) {
