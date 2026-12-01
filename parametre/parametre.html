@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradeLab - Paramètres</title>
+    <link rel="icon" type="image/png" href="/favicons/favicon-96x96.png?v=20260928" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg?v=20260928" />
+    <link rel="shortcut icon" href="/favicons/favicon.ico?v=20260928" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png?v=20260928" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="/css/style.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/script.js" defer></script>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-logo" onclick="window.location.href='/index.html'" style="cursor: pointer;"><img src="/favicons/favicon-96x96.png" sizes="96x96" width="20%"> TradeLab</div>
+
+        <ul class="nav-links">
+            <li class="dropdown">
+                <a href="#" onclick="window.location.href='/trader-et-investir/'"><i class="fa-solid fa-arrow-trend-up"></i> <span data-i18n="trader">Trader & Investir</span> ▾</a>
+                <ul class="dropdown-menu">
+                    <li><a href="/trader-et-investir/actions/"><i class="fa-solid fa-building"></i> <span data-i18n="actions">Actions</span></a></li>
+                    <li><a href="/trader-et-investir/indices/"><i class="fa-solid fa-chart-pie"></i> <span data-i18n="indices">Indices</span></a></li>
+                    <li><a href="/trader-et-investir/devises/"><i class="fa-solid fa-coins"></i> <span data-i18n="devises">Devises</span></a></li>
+                </ul>
+            </li>
+            <li><a href="/actualites/"><i class="fa-regular fa-newspaper"></i> <span data-i18n="actus">Actus</span></a></li>
+            <li><a href="/classement/"><i class="fa-solid fa-trophy"></i> <span data-i18n="classement">Classement</span></a></li>
+            <li><a href="/parametres/"><i class="fa-solid fa-gear"></i> <span data-i18n="parametres">Paramètres</span></a></li>
+        </ul>
+
+        <div class="nav-auth">
+            <button class="btn-primary" onclick="window.location.href='/rejoindre/'" data-i18n="connexion">Connexion</button>
+        </div>
+    </nav>
+
+    <div id="app">
+        <main>
+            <header class="dashboard-header">
+                <div class="header-titles">
+                    <h1><i class="fa-solid fa-gear"></i> <span data-i18n="titre">Paramètres</span></h1>
+                </div>
+            </header>
+
+            <section class="sidebar-widget">
+                <h2><i class="fa-solid fa-palette"></i> <span data-i18n="affichage">Affichage</span></h2>
+
+                <div class="reglage">
+                    <label for="theme" data-i18n="theme">Thème</label>
+                    <select id="theme">
+                        <option value="clair" data-i18n="clair">Clair</option>
+                        <option value="sombre" data-i18n="sombre">Foncé</option>
+                    </select>
+                </div>
+
+                <div class="reglage">
+                    <label for="langue" data-i18n="langue">Langue</label>
+                    <select id="langue">
+                        <option value="fr">Français</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="sidebar-widget">
+                <h2><i class="fa-solid fa-eye"></i> <span data-i18n="accessibilite">Accessibilité</span></h2>
+
+                <div class="reglage">
+                    <label for="taille" data-i18n="taille">Taille du texte</label>
+                    <select id="taille">
+                        <option value="normal" data-i18n="normal">Normal</option>
+                        <option value="grand" data-i18n="grand">Grand</option>
+                        <option value="tresgrand" data-i18n="tresgrand">Très grand</option>
+                    </select>
+                </div>
+
+                <div class="reglage">
+                    <label>
+                        <input type="checkbox" id="contraste">
+                        <span data-i18n="contraste">Contraste élevé</span>
+                    </label>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="app-footer">
+        <div class="footer-content">
+            <div class="footer-logo"><i class="fa-solid fa-chart-line"></i> TradeLab</div>
+            <div class="footer-links">
+                <a href="/mentions-legales/#mentions-legales" data-i18n="mentions">Mentions légales</a>
+                <a href="/mentions-legales/#cgu">CGU</a>
+                <a href="/mentions-legales/#rgpd">RGPD</a>
+            </div>
+            <div class="footer-status"><span class="status-dot"></span> <span data-i18n="systemes">Systèmes opérationnels</span></div>
+        </div>
+        <div class="footer-bottom">&copy; 2026 SAE Simulateur Boursier - Équipe 4. Projet étudiant.</div>
+    </footer>
+
+    <script src="/socket.io/socket.io.js"></script>
+</body>
+</html>

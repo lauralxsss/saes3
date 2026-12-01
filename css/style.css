@@ -697,3 +697,10 @@ section h2, .sidebar-widget h3 { font-size: 1.1rem; margin-bottom: 20px; color: 
 .btn-star-wl.is-active {
     color: #F59E0B;
 }
+
+.reglage {
+  margin: 15px 0;
+}
+.reglage label {
+  margin-right: 10px;
+}

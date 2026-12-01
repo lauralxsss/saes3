@@ -992,7 +992,7 @@ function updateAuthUI() {
                 <a href="/portefeuille/index.html" style="${linkStyle}" ${hoverFx}>
                     <i class="fa-solid fa-wallet" style="margin-right: 8px; width: 16px; text-align: center;"></i> Mon Portefeuille
                 </a>
-                <a href="/parametres.html" style="${linkStyle}" ${hoverFx}>
+                <a href="parametre/parametre.html" style="${linkStyle}" ${hoverFx}>
                     <i class="fa-solid fa-gear" style="margin-right: 8px; width: 16px; text-align: center;"></i> Paramètres
                 </a>
             `;
@@ -2473,3 +2473,85 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     window.renderHomeWorkspace();
 });
+
+// ===== PARAMÈTRES (thème, langue, accessibilité) =====
+
+const textes = {
+  fr: {
+    trader: "Trader & Investir", actions: "Actions", indices: "Indices",
+    devises: "Devises", actus: "Actus", classement: "Classement",
+    parametres: "Paramètres", connexion: "Connexion", titre: "Paramètres",
+    affichage: "Affichage", theme: "Thème", clair: "Clair", sombre: "Foncé",
+    langue: "Langue", accessibilite: "Accessibilité", taille: "Taille du texte",
+    normal: "Normal", grand: "Grand", tresgrand: "Très grand",
+    contraste: "Contraste élevé", mentions: "Mentions légales",
+    systemes: "Systèmes opérationnels"
+  },
+  en: {
+    trader: "Trade & Invest", actions: "Stocks", indices: "Indices",
+    devises: "Currencies", actus: "News", classement: "Leaderboard",
+    parametres: "Settings", connexion: "Log in", titre: "Settings",
+    affichage: "Display", theme: "Theme", clair: "Light", sombre: "Dark",
+    langue: "Language", accessibilite: "Accessibility", taille: "Text size",
+    normal: "Normal", grand: "Large", tresgrand: "Extra large",
+    contraste: "High contrast", mentions: "Legal notice",
+    systemes: "All systems operational"
+  }
+};
+
+function lireReglages() {
+  return {
+    theme: localStorage.getItem("theme") || "clair",
+    langue: localStorage.getItem("langue") || "fr",
+    taille: localStorage.getItem("taille") || "normal",
+    contraste: localStorage.getItem("contraste") === "oui"
+  };
+}
+
+function appliquerReglages() {
+  const r = lireReglages();
+
+  document.body.classList.toggle("sombre", r.theme === "sombre");
+  document.body.classList.toggle("contraste", r.contraste);
+  document.body.classList.remove("grand", "tresgrand");
+  if (r.taille !== "normal") {
+    document.body.classList.add(r.taille);
+  }
+
+  document.documentElement.lang = r.langue;
+  document.querySelectorAll("[data-i18n]").forEach(function (el) {
+    el.textContent = textes[r.langue][el.dataset.i18n];
+  });
+}
+
+appliquerReglages();
+
+const selectTheme = document.getElementById("theme");
+if (selectTheme) {
+  const selectLangue = document.getElementById("langue");
+  const selectTaille = document.getElementById("taille");
+  const caseContraste = document.getElementById("contraste");
+  const r = lireReglages();
+
+  selectTheme.value = r.theme;
+  selectLangue.value = r.langue;
+  selectTaille.value = r.taille;
+  caseContraste.checked = r.contraste;
+
+  selectTheme.addEventListener("change", function () {
+    localStorage.setItem("theme", selectTheme.value);
+    appliquerReglages();
+  });
+  selectLangue.addEventListener("change", function () {
+    localStorage.setItem("langue", selectLangue.value);
+    appliquerReglages();
+  });
+  selectTaille.addEventListener("change", function () {
+    localStorage.setItem("taille", selectTaille.value);
+    appliquerReglages();
+  });
+  caseContraste.addEventListener("change", function () {
+    localStorage.setItem("contraste", caseContraste.checked ? "oui" : "non");
+    appliquerReglages();
+  });
+}
