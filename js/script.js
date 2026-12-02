@@ -1583,6 +1583,7 @@ async function initPortfolio() {
         new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v) + ' %';
     const dateCourte = (iso) => new Date(iso).toLocaleDateString('fr-FR');
     const dateLongue = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+    const dateHeure = (iso) => new Date(iso).toLocaleDateString('fr-FR') + ' ' + new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
     const $ = (id) => document.getElementById(id);
     let series = [];
     let jours = 365;
@@ -1701,7 +1702,7 @@ async function initPortfolio() {
         ]), 7, 'Aucune position active.');
 
         remplirTableau('#tableTradeHistory', d.history.map(o => [
-            [dateCourte(o.date)],
+            [dateHeure(o.date)],
             [nom(o.symbole) + ' (' + o.symbole + ')'],
             [o.side === 'buy' ? 'Achat' : 'Vente'],
             [String(o.quantite)],
