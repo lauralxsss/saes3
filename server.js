@@ -461,43 +461,113 @@ app.post('/api/student/start-simulation', wrap(async (req, res) => {
 // ROUTES API - ORDRES (Achat/Vente Élève)
 // ==========================================
 
-app.post('/api/student/orders', verifierJeton, async (req, res) => {
-    const { participantId, symbole, side, quantite, prix } = req.body;
+app.post('/api/student/orders', verifierJeton, wrap(async (req, res) => {
+    // on ignore req.body.participantId
+    // On utilise UNIQUEMENT l'ID du token signé
+    const participantId = req.user.participantId;
+    if (!participantId) {
+        return res.status(401).json({ success: false, message: "Jeton élève invalide." });
+    }
 
-    try {
-        // A. Chercher l'élève dans la BDD
-        const { data: part } = await supabase.from('tl_participants').select('*').eq('id', participantId).single();
-        if (!part) return res.status(404).json({ success: false, message: "Élève introuvable" });
+    const { symbole, side, quantite, prix } = req.body;
 
-        const montantTotal = quantite * prix;
+    // validations strictes
+    if (!symbole || typeof symbole !== 'string' || !symbole.trim()) {
+        return res.status(400).json({ success: false, message: "Symbole manquant." });
+    }
+    if (side !== 'buy' && side !== 'sell') {
+        return res.status(400).json({ success: false, message: "Type d'ordre invalide." });
+    }
+    const qte = Number(quantite);
+    const px  = Number(prix);
+    if (!Number.isInteger(qte) || qte <= 0 || qte > 100000) {
+        return res.status(400).json({ success: false, message: "Quantité invalide (entier > 0 requis)." });
+    }
+    if (!Number.isFinite(px) || px <= 0 || px > 1000000) {
+        return res.status(400).json({ success: false, message: "Prix invalide." });
+    }
+    const symbol = symbole.trim().toUpperCase();
 
-        // B. Vérifier que l'élève a assez d'argent
-        if (side === 'buy' && part.cash < montantTotal) {
-            return res.status(400).json({ success: false, message: "Fonds insuffisants sur le compte" });
+    // A. Charger l'élève
+    const { data: part, error: errPart } = await supabase
+        .from('tl_participants').select('*').eq('id', participantId).single();
+    if (errPart || !part) {
+        return res.status(404).json({ success: false, message: "Élève introuvable." });
+    }
+
+    // B. Vérifier que la session est toujours ouverte
+    const { data: session } = await supabase
+        .from('tl_sessions').select('is_active').eq('id', part.session_id).single();
+    if (!session || !session.is_active) {
+        return res.status(400).json({ success: false, message: "La session est clôturée." });
+    }
+
+    const montant = qte * px;
+
+    // C. vérifier cash suffisant
+    if (side === 'buy' && Number(part.cash) < montant) {
+        return res.status(400).json({
+            success: false,
+            message: `Fonds insuffisants. Coût : ${montant.toFixed(2)} € — Cash : ${Number(part.cash).toFixed(2)} €.`
+        });
+    }
+
+    // D. reconstituer la position réelle depuis tl_orders
+    if (side === 'sell') {
+        const { data: orders, error: errOrders } = await supabase
+            .from('tl_orders')
+            .select('side, quantite, symbole')
+            .eq('participant_id', participantId)
+            .eq('statut', 'execute');
+        if (errOrders) throw errOrders;
+
+        // On filtre en JS sur le symbole uppercase (robuste à la casse des vieux ordres)
+        let possede = 0;
+        for (const o of orders || []) {
+            if (String(o.symbole).toUpperCase() !== symbol) continue;
+            const q = Number(o.quantite) || 0;
+            possede += (o.side === 'buy' ? q : -q);
         }
 
-        // C. Sauvegarder l'ordre
-        await supabase.from('tl_orders').insert({
-            id: 'ord_' + Math.random().toString(36).substr(2, 9),
-            session_id: part.session_id,
-            participant_id: participantId,
-            symbole, 
-            side, 
-            quantite, 
-            prix, 
-            statut: 'execute'
-        });
-
-        // D. Retirer ou ajouter l'argent du compte
-        const nouveauCash = side === 'buy' ? part.cash - montantTotal : part.cash + montantTotal;
-        await supabase.from('tl_participants').update({ cash: nouveauCash }).eq('id', participantId);
-
-        res.json({ success: true, message: "Ordre exécuté" });
-    } catch (error) {
-        console.error("Erreur serveur lors de l'ordre:", error);
-        res.status(500).json({ success: false, message: "Erreur serveur" });
+        if (qte > possede) {
+            return res.status(400).json({
+                success: false,
+                message: possede > 0
+                    ? `Vous ne possédez que ${possede} × ${symbol}. Vente refusée.`
+                    : `Vous ne possédez aucune action ${symbol}. Vente refusée.`
+            });
+        }
     }
-});
+
+    // E. Insérer l'ordre (toujours en MAJUSCULES pour cohérence)
+    const { error: errInsert } = await supabase.from('tl_orders').insert({
+        id: 'ord_' + crypto.randomUUID(),
+        session_id: part.session_id,
+        participant_id: participantId,
+        symbole: symbol,
+        side,
+        quantite: qte,
+        prix: px,
+        statut: 'execute'
+    });
+    if (errInsert) throw errInsert;
+
+    // F. Mettre à jour le cash
+    const nouveauCash = side === 'buy'
+        ? Number(part.cash) - montant
+        : Number(part.cash) + montant;
+    const { error: errUpdate } = await supabase
+        .from('tl_participants').update({ cash: nouveauCash }).eq('id', participantId);
+    if (errUpdate) throw errUpdate;
+
+    console.log(`💸 ${participantId} : ${side.toUpperCase()} ${qte} × ${symbol} @ ${px} (cash=${nouveauCash.toFixed(2)})`);
+
+    res.json({
+        success: true,
+        message: "Ordre exécuté",
+        cash: nouveauCash
+    });
+}));
 
 // ==========================
 // ROUTES API - Portefeuille 
