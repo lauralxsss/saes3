@@ -1,4 +1,17 @@
 // ==========================================
+// 0. APPLICATION IMMÉDIATE DU THÈME (Anti-flash)
+// ==========================================
+(function initThemeAvantRendu() {
+  const html = document.documentElement;
+  if (localStorage.getItem("theme") === "clair") html.classList.add("clair");
+  if (localStorage.getItem("contraste") === "oui") html.classList.add("contraste");
+  const taille = localStorage.getItem("taille");
+  if (taille && taille !== "normal") html.classList.add(taille);
+  html.lang = localStorage.getItem("langue") || "fr";
+  html.classList.add("pret");
+})();
+
+// ==========================================
 // 1. SUPABASE (sessions et codes)
 // ==========================================
 const sbClient = window.supabase
@@ -80,9 +93,11 @@ async function fetchFrenchNews() {
             `;
         }
         newsContainer.innerHTML = html;
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
     } catch (error) {
         console.error('Erreur RSS :', error);
         newsContainer.innerHTML = '<p style="color: #EF4444; font-size: 0.9rem;">Impossible de charger les actualités.</p>';
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
     }
 }
 
@@ -1080,6 +1095,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (indicesContainer) indicesContainer.innerHTML = marketData.indices.map(createCard).join('');
     if (devisesContainer) devisesContainer.innerHTML = marketData.devises.map(createCard).join('');
 
+    traduirePage(lireReglages().langue);
     initialiserCarrousels();
 
     if (document.getElementById('leaderboard-body')) {
@@ -1668,6 +1684,7 @@ async function initPortfolio() {
             p.style.color = '#94A3B8';
             liste.appendChild(p);
         }
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
     }
     
     function afficher(d) {
@@ -1734,6 +1751,7 @@ async function initPortfolio() {
                 liste.appendChild(carte);
             });
         }
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
     }
 
     document.querySelectorAll('.time-btn').forEach(btn => {
@@ -1954,6 +1972,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.error(error);
             fullNewsContainer.innerHTML = '<p style="color: #EF4444; grid-column: 1 / -1;">Impossible de charger les actualités.</p>';
+            if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
         }
     }
 
@@ -1962,6 +1981,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (newsArray.length === 0) {
             fullNewsContainer.innerHTML = '<p style="color: #94A3B8; grid-column: 1 / -1;">Aucun article ne correspond à vos critères.</p>';
+            if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
             return;
         }
 
@@ -1987,6 +2007,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
         });
         fullNewsContainer.innerHTML = html;
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
     }
 
     function applyFilters() {
@@ -2470,15 +2491,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }).join('');
             }
         }
+
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
     };
 
     window.renderHomeWorkspace();
 });
 
-// ===== PARAMÈTRES (thème, langue, accessibilité) =====
-
+// ==========================================
+// 14. PARAMÈTRES (thème, langue, accessibilité)
+// ==========================================
+const dico = {
   // ----- Portefeuille -----
-  const dico = {
   "Compte Virtuel": "Virtual account",
   "Valeur Totale": "Total value",
   "Solde Disponible": "Available balance",
@@ -2604,8 +2628,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   "Le site utilise uniquement des cookies de session strictement nécessaires au maintien de la connexion de l'utilisateur. Aucun cookie de pistage publicitaire n'est déposé.": "The site only uses session cookies that are strictly necessary to keep the user logged in. No advertising tracking cookies are used.",
   "Article 5 : Vos Droits": "Article 5: Your rights",
   "Conformément aux réglementations sur la protection des données (RGPD), tout utilisateur dispose d'un droit d'accès, de modification ou de suppression de ses informations en contactant l'enseignant.e à l'adresse :": "In accordance with data protection regulations (GDPR), every user has the right to access, modify or delete their information by contacting the teacher at:"
-  };
-  
+};
+
 const debuts = {
   "Acheter ": "Buy ",
   "Vendre ": "Sell ",
@@ -2614,6 +2638,7 @@ const debuts = {
 };
 
 function traduirePage(langue) {
+  if (!document.body) return;
   const parcours = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let noeud;
   while ((noeud = parcours.nextNode())) {
@@ -2630,7 +2655,6 @@ function traduirePage(langue) {
     }
 
     if (en) {
-      // on garde les espaces autour du texte d'origine
       const avant = noeud.original.match(/^\s*/)[0];
       const apres = noeud.original.match(/\s*$/)[0];
       noeud.nodeValue = langue === "en" ? avant + en + apres : noeud.original;
@@ -2659,6 +2683,7 @@ function appliquerReglages() {
   }
 
   html.lang = r.langue;
+  html.classList.add("pret");
   traduirePage(r.langue);
 }
 
@@ -2692,4 +2717,4 @@ if (selectTheme) {
     localStorage.setItem("contraste", caseContraste.checked ? "oui" : "non");
     appliquerReglages();
   });
-}
+} 
