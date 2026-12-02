@@ -545,7 +545,7 @@ function buildActionsNav(actions) {
     `).join('');
 }
 
-(function initActionsNav() {
+function initActionsNav() {
     const nav = document.getElementById('actions-nav');
     if (!nav) return;
 
@@ -569,7 +569,13 @@ function buildActionsNav(actions) {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') setOpen(false);
     });
-})();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initActionsNav);
+} else {
+    initActionsNav();
+}
 
 // ==========================================
 // 4. CLASSEMENT DYNAMIQUE (Page Classement)
@@ -1598,7 +1604,7 @@ async function initPortfolio() {
     const pct = (v, d) => (v > 0 ? '+' : '') +
         new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v) + ' %';
     const dateCourte = (iso) => new Date(iso).toLocaleDateString('fr-FR');
-    const dateLongue = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+    const dateLongue = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
     const dateHeure = (iso) => new Date(iso).toLocaleDateString('fr-FR') + ' ' + new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
     const $ = (id) => document.getElementById(id);
     let series = [];
@@ -2729,34 +2735,48 @@ function appliquerReglages() {
   traduirePage(r.langue);
 }
 
-appliquerReglages();
+function initParametresUI() {
+  appliquerReglages();
 
-const selectTheme = document.getElementById("theme");
-if (selectTheme) {
+  const selectTheme = document.getElementById("theme");
+  if (!selectTheme) return;
+
   const selectLangue = document.getElementById("langue");
   const selectTaille = document.getElementById("taille");
   const caseContraste = document.getElementById("contraste");
   const r = lireReglages();
 
   selectTheme.value = r.theme;
-  selectLangue.value = r.langue;
-  selectTaille.value = r.taille;
-  caseContraste.checked = r.contraste;
+  if (selectLangue) selectLangue.value = r.langue;
+  if (selectTaille) selectTaille.value = r.taille;
+  if (caseContraste) caseContraste.checked = r.contraste;
 
   selectTheme.addEventListener("change", function () {
     localStorage.setItem("theme", selectTheme.value);
     appliquerReglages();
   });
-  selectLangue.addEventListener("change", function () {
-    localStorage.setItem("langue", selectLangue.value);
-    appliquerReglages();
-  });
-  selectTaille.addEventListener("change", function () {
-    localStorage.setItem("taille", selectTaille.value);
-    appliquerReglages();
-  });
-  caseContraste.addEventListener("change", function () {
-    localStorage.setItem("contraste", caseContraste.checked ? "oui" : "non");
-    appliquerReglages();
-  });
-} 
+  if (selectLangue) {
+    selectLangue.addEventListener("change", function () {
+      localStorage.setItem("langue", selectLangue.value);
+      appliquerReglages();
+    });
+  }
+  if (selectTaille) {
+    selectTaille.addEventListener("change", function () {
+      localStorage.setItem("taille", selectTaille.value);
+      appliquerReglages();
+    });
+  }
+  if (caseContraste) {
+    caseContraste.addEventListener("change", function () {
+      localStorage.setItem("contraste", caseContraste.checked ? "oui" : "non");
+      appliquerReglages();
+    });
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initParametresUI);
+} else {
+  initParametresUI();
+}
