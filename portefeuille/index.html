@@ -263,6 +263,7 @@
             <div class="journal-header">
                 <h3>Journal de Trading</h3>
                 <p>Raisonnement des investissements</p>
+                <button id="btnAjouterCommentaire" class="btn-primary">+ Ajouter un commentaire</button>
             </div>
 
             <div class="journal-list">
@@ -320,6 +321,20 @@
         </div>
         <div class="footer-bottom">&copy; 2026 SAE Simulateur Boursier - Équipe 4. Projet étudiant.</div>
     </footer>
+    
+    <dialog id="dialogCommentaire" class="dialog-commentaire">
+        <h3>Ajouter un commentaire</h3>
+        <label for="commentaireOperation">Opération</label>
+        <select id="commentaireOperation"></select>
+        <label for="commentaireTexte">Commentaire / justification</label>
+        <textarea id="commentaireTexte" rows="5" maxlength="500" placeholder="Pourquoi as-tu fait cette opération ?"></textarea>
+        <p id="commentaireErreur" class="commentaire-erreur"></p>
+        <div class="dialog-actions">
+            <button type="button" id="btnCommentaireAnnuler">Annuler</button>
+            <button type="button" id="btnCommentaireEnregistrer" class="btn-primary">Enregistrer</button>
+        </div>
+    </dialog>
+
     <script src="/socket.io/socket.io.js"></script>
 </body>
 </html>
