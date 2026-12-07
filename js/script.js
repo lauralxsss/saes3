@@ -110,7 +110,6 @@ function initTradingViewCalendar() {
     const locale = r.langue === 'en' ? 'en' : 'fr';
     const stateKey = `${colorTheme}-${locale}`;
 
-    // Évite de recharger l'iframe si le thème et la langue n'ont pas changé
     if (container.dataset.tvState === stateKey) return;
     container.dataset.tvState = stateKey;
 
@@ -1126,6 +1125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAuthUI();
     traduirePage(lireReglages().langue);
     fetchFrenchNews();
+    initTradingViewCalendar();
     isLive = true;
     marketInterval = setInterval(tickMarket, 2000);
     
@@ -2603,9 +2603,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ==========================================
 // 14. PARAMÈTRES (thème, langue, accessibilité)
 // ==========================================
-// ==========================================
-// 14. PARAMÈTRES (thème, langue, accessibilité)
-// ==========================================
 const dico = {
   // ----- Navigation & Profil -----
   "Accueil": "Home",
@@ -2917,6 +2914,7 @@ function appliquerReglages() {
   html.lang = r.langue;
   html.classList.add("pret");
   traduirePage(r.langue);
+  if (typeof initTradingViewCalendar === "function") initTradingViewCalendar();
 }
 
 function initParametresUI() {
