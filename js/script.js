@@ -2018,6 +2018,7 @@ async function initPortfolio() {
     const dateHeure = (iso) => new Date(iso).toLocaleDateString('fr-FR') + ' ' + new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
     const $ = (id) => document.getElementById(id);
     let series = [];
+    let donnees = null;
     let jours = 365;
 
     function set(id, texte, classe) {
@@ -2104,6 +2105,7 @@ async function initPortfolio() {
     }
     
     function afficher(d) {
+        donnees = d;
         const gain = d.totalValue - d.capital;
         const gainPct = d.capital > 0 ? (gain / d.capital) * 100 : 0;
         const classe = gain >= 0 ? 'gain' : 'perte';
@@ -2167,6 +2169,75 @@ async function initPortfolio() {
             });
         }
         if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
+    }
+
+    // Commentaires sur les opérations 
+    const dialogue = $('dialogCommentaire');
+    const choixOperation = $('commentaireOperation');
+    const champTexte = $('commentaireTexte');
+    const erreurCommentaire = $('commentaireErreur');
+
+    function libelleOperation(o) {
+        return dateHeure(o.date) + ' - ' + (o.side === 'buy' ? 'Achat' : 'Vente') + ' ' +
+               o.quantite + ' ' + o.symbole + (o.commentaire ? ' (déjà commentée)' : '');
+    }
+
+    function remplirTexte() {
+        const o = donnees.history.find(x => String(x.id) === choixOperation.value);
+        champTexte.value = o ? o.commentaire : '';
+    }
+
+    function ouvrirDialogue() {
+        if (!donnees || !donnees.history.length) {
+            alert('Aucune opération à commenter.');
+            return;
+        }
+        choixOperation.replaceChildren();
+        donnees.history.forEach(o => {
+            const option = el('option', '', libelleOperation(o));
+            option.value = o.id;
+            choixOperation.appendChild(option);
+        });
+        remplirTexte();
+        erreurCommentaire.textContent = '';
+        dialogue.showModal();
+    }
+
+    async function enregistrerCommentaire() {
+        const texte = champTexte.value.trim();
+        if (!texte) {
+            erreurCommentaire.textContent = 'Écris un commentaire avant d\'enregistrer.';
+            return;
+        }
+
+        const token = localStorage.getItem('tradelab_token');
+        try {
+            const res = await fetch('/api/student/orders/' + encodeURIComponent(choixOperation.value) + '/comment', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ commentaire: texte })
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                erreurCommentaire.textContent = json.message || 'Impossible d\'enregistrer le commentaire.';
+                return;
+            }
+
+            const o = donnees.history.find(x => String(x.id) === choixOperation.value);
+            if (o) o.commentaire = texte;
+            dialogue.close();
+            afficher(donnees);
+        } catch (err) {
+            console.error('[commentaire]', err);
+            erreurCommentaire.textContent = 'Erreur d\'enregistrement.';
+        }
+    }
+
+    if (dialogue && $('btnAjouterCommentaire')) {
+        $('btnAjouterCommentaire').addEventListener('click', ouvrirDialogue);
+        choixOperation.addEventListener('change', remplirTexte);
+        $('btnCommentaireEnregistrer').addEventListener('click', enregistrerCommentaire);
+        $('btnCommentaireAnnuler').addEventListener('click', () => dialogue.close());
     }
 
     document.querySelectorAll('.time-btn').forEach(btn => {
