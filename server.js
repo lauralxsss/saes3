@@ -778,9 +778,10 @@ app.get('/api/student/portfolio', verifierJeton, wrap(async (req, res) => {
         const prix = Number(o.prix);
 
         history.unshift({
+            id: o.id,
             date: o.created_at, symbole: o.symbole, side: o.side,
             quantite: qte, prix: prix, montant: qte * prix,
-            commentaire: o.commentaire || ''
+            commentaire: o.motif || ''
         });
 
         const p = positions[o.symbole] || (positions[o.symbole] = { symbole: o.symbole, quantite: 0, cout: 0 });
@@ -852,6 +853,40 @@ app.get('/api/student/portfolio', verifierJeton, wrap(async (req, res) => {
             }
         }
     });
+}));
+
+// ==========================================
+// ROUTE API - COMMENTAIRE D'UNE OPÉRATION
+// ==========================================
+app.put('/api/student/orders/:id/comment', verifierJeton, wrap(async (req, res) => {
+
+    const participantId = req.user.participantId;
+    if (!participantId) {
+        return res.status(400).json({ success: false, message: "ID du participant manquant." });
+    }
+
+    const texte = String((req.body && req.body.commentaire) || '').trim();
+    if (!texte) {
+        return res.status(400).json({ success: false, message: "Le commentaire est vide." });
+    }
+    if (texte.length > 500) {
+        return res.status(400).json({ success: false, message: "500 caractères maximum." });
+    }
+
+    const { data, error } = await supabase
+        .from('tl_orders')
+        .update({ motif: texte })
+        .eq('id', req.params.id)
+        .eq('participant_id', participantId)  
+        .eq('statut', 'execute')
+        .select('id');
+    if (error) throw error;
+
+    if (!data || !data.length) {
+        return res.status(404).json({ success: false, message: "Opération introuvable." });
+    }
+
+    res.json({ success: true });
 }));
 
 // ==========================================
