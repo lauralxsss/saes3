@@ -816,20 +816,29 @@ async function loadAdminSessions() {
     }
 }
 
+const closedSessionIds = new Set();
+
 function renderAdminSessions(sessions) {
     const container = document.getElementById('sessions-container');
     if (!container) return;
     container.innerHTML = '';
 
-    if (!sessions || sessions.length === 0) {
+    // Ne garde que les sessions actives et non clôturées
+    const activeSessions = (sessions || []).filter(
+        s => s.isActive && !closedSessionIds.has(String(s.id))
+    );
+
+    if (activeSessions.length === 0) {
         container.innerHTML = `<p class="text-secondary">Aucune session active.</p>`;
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
         return;
     }
 
-    sessions.forEach(session => {
+    activeSessions.forEach(session => {
         const card = document.createElement('div');
-        card.className = `session-fin-card ${!session.isActive ? 'closed' : ''}`;
-        
+        card.className = 'session-fin-card';
+        card.dataset.sessionId = session.id;
+
         let studentsHtml = '';
         if (session.participants && session.participants.length > 0) {
             studentsHtml = session.participants.map(p => `
@@ -849,7 +858,7 @@ function renderAdminSessions(sessions) {
                         <h3 class="session-fin-name">${session.name}</h3>
                         <span class="session-fin-dates">Du ${session.startDate} au ${session.endDate}</span>
                     </div>
-                    <span class="level-badge ${session.isActive ? 'expert' : 'debutant'}">${session.isActive ? 'Active' : 'Clôturée'}</span>
+                    <span class="level-badge expert">Active</span>
                 </div>
 
                 <div class="session-code-display">
@@ -875,7 +884,7 @@ function renderAdminSessions(sessions) {
             </div>
 
             <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: flex-end;">
-                ${session.isActive ? `<button class="btn-danger-outline close-session-btn" data-id="${session.id}" style="padding: 6px 12px; font-size: 0.8rem;">Clôturer la session</button>` : ''}
+                <button class="btn-danger-outline close-session-btn" data-id="${session.id}" style="padding: 6px 12px; font-size: 0.8rem;">Clôturer la session</button>
             </div>
         `;
 
@@ -900,13 +909,27 @@ function renderAdminSessions(sessions) {
 }
 
 async function closeSession(id) {
-    if (confirm("Voulez-vous vraiment clôturer cette session ?")) {
-        try {
-            await adminFetch(`/api/admin/sessions/${id}/close`, { method: 'POST' });
-            loadAdminSessions();
-        } catch (err) {
-            console.error("Erreur fermeture session", err);
+    if (!confirm("Voulez-vous vraiment clôturer cette session ?")) return;
+
+    try {
+        const res = await adminFetch(`/api/admin/sessions/${id}/close`, { method: 'POST' });
+        if (!res.ok) {
+            alert("Erreur lors de la clôture de la session.");
+            return;
         }
+
+        closedSessionIds.add(String(id));
+        const card = document.querySelector(`.session-fin-card[data-session-id="${id}"]`);
+        if (card) card.remove();
+
+        const container = document.getElementById('sessions-container');
+        if (container && container.children.length === 0) {
+            container.innerHTML = `<p class="text-secondary">Aucune session active.</p>`;
+        }
+
+        loadAdminSessions();
+    } catch (err) {
+        console.error("Erreur fermeture session", err);
     }
 }
 
