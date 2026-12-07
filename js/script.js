@@ -187,7 +187,8 @@ function applyLiveQuotes(quotes) {
             item.hist['1J'] = (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '%';
             if (q.peRatio && item.per) item.per = String(q.peRatio);
 
-            const card = document.getElementById(`trader-${item.ticker}`);
+            const safeTicker = String(item.ticker).replace(/[^A-Za-z0-9]/g, '-');
+            const card = document.getElementById(`trader-${safeTicker}`);
             if (card) {
                 const priceEl = card.querySelector('.stock-card__price');
                 if (priceEl) {
@@ -299,6 +300,31 @@ const marketData = {
     ]
 };
 
+// ==========================================
+// Mapping catégorie -> URL de destination
+// ==========================================
+const CATEGORY_ROUTES = {
+    actions: '/trader-et-investir/actions/',
+    indices: '/trader-et-investir/indices/',
+    devises: '/trader-et-investir/devises/'
+};
+
+function getCategoryFromTicker(ticker) {
+    const t = String(ticker || '');
+    if (t.includes('/')) return 'devises';
+    if (t.startsWith('^')) return 'indices';
+    return 'actions';
+}
+
+function getTraderUrl(item, category) {
+    const cat = category || getCategoryFromTicker(item.ticker);
+    const base = CATEGORY_ROUTES[cat] || CATEGORY_ROUTES.actions;
+    return `${base}#trader-${safeTickerId(item.ticker)}`;
+}
+function safeTickerId(ticker) {
+    return String(ticker).replace(/[^A-Za-z0-9]/g, '-');
+}
+
 function genererCartesModernes(donnees, containerId) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -321,13 +347,14 @@ function genererCartesModernes(donnees, containerId) {
                 <div><span>1 Jour:</span> ${formatVariation(actif.hist["1J"])}</div>
                 <div><span>1 Mois:</span> ${formatVariation(actif.hist["1M"])}</div>
             </div>
-            <a href="#" class="btn-trade">Trader ${actif.ticker}</a>
+            <a href="" class="btn-trade">Trader ${actif.ticker}</a>
         `;
         container.appendChild(card);
     });
 }
 
-function createCard(item) {
+function createCard(item, category) {
+    const url = getTraderUrl(item, category);
     return `
         <div class="card" style="box-shadow: none !important;">
             <div class="card-header">
@@ -346,7 +373,7 @@ function createCard(item) {
                 <div><span>7J:</span> <span class="${getChangeClass(item.hist['7J'])}">${item.hist['7J']}</span></div>
                 <div><span>6M:</span> <span class="${getChangeClass(item.hist['6M'])}">${item.hist['6M']}</span></div>
             </div>
-            <a href="#trader-${item.ticker}" class="btn-trade">Trader ${item.ticker}</a>
+            <a href="${url}" class="btn-trade">Trader ${item.ticker}</a>
         </div>
     `;
 }
@@ -583,7 +610,7 @@ function createCardHTML(action) {
     `).join('');
 
     return `
-        <article class="stock-card" id="trader-${action.ticker}" data-symbol="${action.ticker}">
+        <article class="stock-card" id="trader-${safeTickerId(action.ticker)}" data-symbol="${action.ticker}">
             <header class="stock-card__header">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;">
         <h2 class="stock-card__name">${action.nom} (${action.ticker})</h2>
@@ -602,7 +629,7 @@ function createCardHTML(action) {
                 <div class="stock-chart__periods" role="group" aria-label="Période du graphique">
                     ${periods}
                 </div>
-                <div class="stock-chart__canvas" id="chart-${action.ticker}">
+                <div class="stock-chart__canvas" id="chart-${safeTickerId(action.ticker)}">
                     ${createChartHTML(getSeries(action.chartData, DEFAULT_PERIOD), DEFAULT_PERIOD, action.devise)}
                 </div>
             </section>
@@ -629,7 +656,7 @@ function buildActionsNav(actions) {
 
     list.innerHTML = actions.map(a => `
         <li>
-            <a class="actions-nav__link" href="#trader-${a.ticker}">
+            <a class="actions-nav__link" href="#trader-${String(a.ticker).replace(/[^A-Za-z0-9]/g, '-')}">
                 <span class="actions-nav__ticker">${a.ticker}</span>${a.nom}
             </a>
         </li>
@@ -1309,19 +1336,28 @@ document.addEventListener('DOMContentLoaded', () => {
     isLive = true;
     marketInterval = setInterval(tickMarket, 2000);
     
-    const actionsContainerTEI = document.getElementById('actions-container-TEI');
+    // --- Carrousels TEI (page trader-et-investir) ---
+    const actionsContainerTEI   = document.getElementById('actions-container-TEI');
+    const indicesContainerTEI   = document.getElementById('indices-container-TEI');
+    const devisesContainerTEI   = document.getElementById('devises-container-TEI');
+    const indicesContainer      = document.getElementById('indices-container');
+    const devisesContainer      = document.getElementById('devises-container');
+
+    if (actionsContainerTEI) actionsContainerTEI.innerHTML = marketData.actions.map(a => createCard(a, 'actions')).join('');
+    if (indicesContainerTEI) indicesContainerTEI.innerHTML = marketData.indices.map(i => createCard(i, 'indices')).join('');
+    if (devisesContainerTEI) devisesContainerTEI.innerHTML = marketData.devises.map(d => createCard(d, 'devises')).join('');
+    if (indicesContainer)    indicesContainer.innerHTML    = marketData.indices.map(i => createCard(i, 'indices')).join('');
+    if (devisesContainer)    devisesContainer.innerHTML    = marketData.devises.map(d => createCard(d, 'devises')).join('');
+
+    // --- Page actions (détail) ---
     const actionsContainer = document.getElementById('actions-container');
-    const indicesContainer = document.getElementById('indices-container');
-    const devisesContainer = document.getElementById('devises-container');
-    
-    if (actionsContainerTEI) {
-        actionsContainerTEI.innerHTML = marketData.actions.map(createCard).join('');
-    }
     if (actionsContainer) {
         actionsContainer.innerHTML = marketData.actions.map(createCardHTML).join('');
         if (typeof cardsHTML !== 'undefined') actionsContainer.innerHTML += cardsHTML;
         buildActionsNav(marketData.actions);
     }
+
+    // --- Pages indices / devises (détail) ---
     const indicesDetail = document.getElementById('indices-detail-container');
     if (indicesDetail) {
         indicesDetail.innerHTML = marketData.indices.map(createCardHTML).join('');
@@ -1332,8 +1368,8 @@ document.addEventListener('DOMContentLoaded', () => {
         devisesDetail.innerHTML = marketData.devises.map(createCardHTML).join('');
         buildActionsNav(marketData.devises);
     }
-    if (indicesContainer) indicesContainer.innerHTML = marketData.indices.map(createCard).join('');
-    if (devisesContainer) devisesContainer.innerHTML = marketData.devises.map(createCard).join('');
+
+    // ------------------------------------
 
     traduirePage(lireReglages().langue);
     initialiserCarrousels();
@@ -3041,6 +3077,7 @@ const dico = {
   "Accueil": "Home",
   "Trader & Investir": "Trade & Invest",
   "Actions": "Stocks",
+  "Actus" : "News",
   "Indices": "Indices",
   "Devises": "Currencies",
   "Portefeuille": "Portfolio",
