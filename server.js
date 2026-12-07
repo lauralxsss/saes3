@@ -801,6 +801,99 @@ app.get('/api/calendar', async (req, res) => {
     }
 });
 
+const yfModule = require('yahoo-finance2').default;
+const yahooFinance = typeof yfModule === 'function' ? new yfModule() : yfModule;
+
+const YAHOO_MAP = {
+    // Actions
+    'AAPL': 'AAPL',
+    'MC.PA': 'MC.PA',
+    'TTE': 'TTE.PA',
+    'MSFT': 'MSFT',
+    'TSLA': 'TSLA',
+    'AMZN': 'AMZN',
+    'NVDA': 'NVDA',
+    'GOOGL': 'GOOGL',
+    // Indices
+    '^FCHI': '^FCHI',
+    '^GSPC': '^GSPC',
+    '^IXIC': '^IXIC',
+    '^DJI': '^DJI',
+    '^GDAXI': '^GDAXI',
+    '^FTSE': '^FTSE',
+    '^N225': '^N225',
+    '^HSI': '^HSI',
+    // Devises
+    'EUR/USD': 'EURUSD=X',
+    'EUR/JPY': 'EURJPY=X',
+    'GBP/USD': 'GBPUSD=X',
+    'EUR/GBP': 'EURGBP=X',
+    'USD/JPY': 'USDJPY=X',
+    'AUD/USD': 'AUDUSD=X',
+    'EUR/CHF': 'EURCHF=X',
+    'USD/CAD': 'USDCAD=X'
+};
+
+let marketCache = { timestamp: 0, data: null };
+
+// Cours en direct (Actions + Indices + Devises) avec cache de 60s
+app.get('/api/market/all', async (req, res) => {
+    const now = Date.now();
+    if (marketCache.data && now - marketCache.timestamp < 60_000) {
+        return res.json({ success: true, cached: true, quotes: marketCache.data });
+    }
+
+    try {
+        const yahooSymbols = Object.values(YAHOO_MAP);
+        const results = await yahooFinance.quote(yahooSymbols);
+        const byYahooSymbol = Object.fromEntries(results.map(q => [q.symbol, q]));
+        const quotes = {};
+
+        for (const [appTicker, ySymbol] of Object.entries(YAHOO_MAP)) {
+            const q = byYahooSymbol[ySymbol];
+            if (!q || typeof q.regularMarketPrice !== 'number') continue;
+
+            quotes[appTicker] = {
+                price: q.regularMarketPrice,
+                changePct: Number((q.regularMarketChangePercent || 0).toFixed(2)),
+                peRatio: q.trailingPE ? Number(q.trailingPE.toFixed(1)) : null
+            };
+        }
+
+        marketCache = { timestamp: now, data: quotes };
+        res.json({ success: true, cached: false, quotes });
+    } catch (err) {
+        console.error('Erreur Yahoo Finance :', err.message);
+        res.status(502).json({ success: false, message: 'Données indisponibles' });
+    }
+});
+
+// Courbes historiques réelles (1J, 7J, 1M, 6M, 1A)
+app.get('/api/market/chart/:ticker', async (req, res) => {
+    const ySymbol = YAHOO_MAP[req.params.ticker] || req.params.ticker;
+    const period = req.query.period || '1y';
+
+    const ranges = {
+        '1d':  { days: 1,   interval: '15m' },
+        '7d':  { days: 7,   interval: '1h' },
+        '1mo': { days: 30,  interval: '1d' },
+        '6mo': { days: 182, interval: '1d' },
+        '1y':  { days: 365, interval: '1wk' }
+    };
+    const cfg = ranges[period] || ranges['1y'];
+    const period1 = new Date(Date.now() - cfg.days * 86400_000);
+
+    try {
+        const result = await yahooFinance.chart(ySymbol, { period1, interval: cfg.interval });
+        const prices = (result.quotes || [])
+            .map(p => p.close)
+            .filter(v => typeof v === 'number');
+
+        res.json({ success: true, prices });
+    } catch (err) {
+        res.status(502).json({ success: false });
+    }
+});
 
 // ==========================================
 // ROUTE CATCH-ALL (DOIT TOUJOURS ÊTRE EN DERNIER)

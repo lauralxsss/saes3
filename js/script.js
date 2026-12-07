@@ -168,6 +168,48 @@ function tickMarket() {
         }
     });
 }
+async function syncYahooMarketData() {
+    try {
+        const res = await fetch('/api/market/all');
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json.success || !json.quotes) return;
+
+        ['actions', 'indices', 'devises'].forEach(categorie => {
+            (marketData[categorie] || []).forEach(item => {
+                const q = json.quotes[item.ticker];
+                if (!q) return;
+
+                item.prix = q.price;
+                item.hist['1J'] = (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '%';
+                if (q.peRatio && item.per) item.per = String(q.peRatio);
+
+                // Met à jour la carte détaillée si elle est affichée à l'écran
+                const card = document.getElementById(`trader-${item.ticker}`);
+                if (card) {
+                    const priceEl = card.querySelector('.stock-card__price');
+                    if (priceEl) priceEl.textContent = `${formatPrice(item.prix)} ${item.devise}`;
+                }
+            });
+        });
+
+        const containers = [
+            ['actions-container-TEI', marketData.actions],
+            ['indices-container', marketData.indices],
+            ['devises-container', marketData.devises]
+        ];
+        containers.forEach(([id, list]) => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = list.map(createCard).join('');
+        });
+
+        if (typeof refreshWatchlistStars === 'function') refreshWatchlistStars();
+        if (typeof window.renderHomeWorkspace === 'function') window.renderHomeWorkspace();
+        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
+    } catch (err) {
+        console.warn('Synchronisation Yahoo ignorée (mode secours actif) :', err);
+    }
+}
 
 // =======================
 // Page Trader & Investir
@@ -1126,6 +1168,8 @@ document.addEventListener('DOMContentLoaded', () => {
     traduirePage(lireReglages().langue);
     fetchFrenchNews();
     initTradingViewCalendar();
+    syncYahooMarketData();
+    setInterval(syncYahooMarketData, 60000);
     isLive = true;
     marketInterval = setInterval(tickMarket, 2000);
     
@@ -1950,20 +1994,32 @@ document.addEventListener('click', async (e) => {
 });
 
 
-/* ===== Changement de période (délégation : fonctionne pour toutes les cartes) ===== */
-document.addEventListener('click', (e) => {
+/* ===== Changement de période (vraies courbes Yahoo + repli local) ===== */
+document.addEventListener('click', async (e) => {
     const btn = e.target.closest('.stock-chart__period');
     if (!btn) return;
 
     const card = btn.closest('.stock-card');
-    const action = actionsIndex[card.dataset.symbol];
+    const symbol = card.dataset.symbol;
+    const action = actionsIndex[symbol];
     if (!action) return;
 
     card.querySelectorAll('.stock-chart__period').forEach(b => b.classList.remove('is-active'));
     btn.classList.add('is-active');
 
-    card.querySelector('.stock-chart__canvas').innerHTML =
-        createChartHTML(getSeries(action.chartData, btn.dataset.period), btn.dataset.period, action.devise);
+    const period = btn.dataset.period;
+    const canvas = card.querySelector('.stock-chart__canvas');
+
+    try {
+        const res = await fetch(`/api/market/chart/${encodeURIComponent(symbol)}?period=${period}`);
+        const json = await res.json();
+        if (res.ok && json.success && Array.isArray(json.prices) && json.prices.length >= 2) {
+            canvas.innerHTML = createChartHTML(json.prices, period, action.devise);
+            return;
+        }
+    } catch (err) {}
+
+    canvas.innerHTML = createChartHTML(getSeries(action.chartData, period), period, action.devise);
 });
 
 
