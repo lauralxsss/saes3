@@ -38,7 +38,6 @@ let connectedStudents = {};
 let liveQuotesCache = {};
 
 io.on('connection', (socket) => {
-    // Envoie immédiatement les derniers cours connus au nouvel arrivant
     if (Object.keys(liveQuotesCache).length > 0) {
         socket.emit('market:update', liveQuotesCache);
     }
@@ -46,7 +45,6 @@ io.on('connection', (socket) => {
     socket.on('student_login', (participantId) => {
         connectedStudents[socket.id] = participantId;
         console.log(`🟢 Élève connecté (Socket: ${socket.id}, ID: ${participantId})`);
-        
         io.emit('update_prof_dashboard');
     });
 
@@ -67,25 +65,36 @@ const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'test124';
 const SECRET_KEY = process.env.AUTH_SECRET || 'super_secret_tradelab_2026';
 
 function creerJeton(data) {
-    const payload = Buffer.from(JSON.stringify(data)).toString('base64');
-    const signature = crypto.createHmac('sha256', SECRET_KEY).update(payload).digest('base64');
+    const payload = Buffer.from(JSON.stringify(data)).toString('base64url');
+    const signature = crypto.createHmac('sha256', SECRET_KEY).update(payload).digest('base64url');
     return `${payload}.${signature}`;
 }
 
 function verifierJeton(req, res, next) {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ success: false, message: "Non autorisé" });
+    if (!token || token === 'null' || token === 'undefined') {
+        return res.status(401).json({ success: false, message: "Jeton manquant, veuillez vous reconnecter." });
+    }
 
     try {
-        const [payload, signature] = token.split('.');
-        const expectedSignature = crypto.createHmac('sha256', SECRET_KEY).update(payload).digest('base64');
-        if (signature === expectedSignature) {
-            req.user = JSON.parse(Buffer.from(payload, 'base64').toString('utf8'));
+        const parts = token.split('.');
+        if (parts.length !== 2) {
+            return res.status(403).json({ success: false, message: "Format de jeton invalide." });
+        }
+        const [payload, signature] = parts;
+        const expectedUrl = crypto.createHmac('sha256', SECRET_KEY).update(payload).digest('base64url');
+        const expectedStd = crypto.createHmac('sha256', SECRET_KEY).update(payload).digest('base64');
+
+        if (signature === expectedUrl || signature === expectedStd) {
+            req.user = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
             return next();
         }
-    } catch (e) {}
-    return res.status(403).json({ success: false, message: "Jeton invalide" });
+        console.warn("⚠️ Signature de jeton invalide pour :", payload);
+    } catch (e) {
+        console.warn("⚠️ Erreur lecture jeton :", e.message);
+    }
+    return res.status(403).json({ success: false, message: "Jeton invalide, veuillez vous reconnecter." });
 }
 
 // ==========================================
@@ -582,7 +591,7 @@ app.post('/api/student/join-with-code', verifierJeton, wrap(async (req, res) => 
         .from('tl_students')
         .select('name')
         .eq('student_number', studentNumber)
-        .single();
+        .maybeSingle();
 
     const studentName = student?.name || req.user.name || studentNumber;
     const email = `${studentNumber}@etu.tradelab.fr`;
@@ -960,7 +969,6 @@ app.get('/api/calendar', async (req, res) => {
 // ==========================================
 
 const YAHOO_MAP = {
-    // Actions
     'AAPL': 'AAPL',
     'MC.PA': 'MC.PA',
     'TTE': 'TTE.PA',
@@ -969,7 +977,6 @@ const YAHOO_MAP = {
     'AMZN': 'AMZN',
     'NVDA': 'NVDA',
     'GOOGL': 'GOOGL',
-    // Indices
     '^FCHI': '^FCHI',
     '^GSPC': '^GSPC',
     '^IXIC': '^IXIC',
@@ -978,7 +985,6 @@ const YAHOO_MAP = {
     '^FTSE': '^FTSE',
     '^N225': '^N225',
     '^HSI': '^HSI',
-    // Devises
     'EUR/USD': 'EURUSD=X',
     'EUR/JPY': 'EURJPY=X',
     'GBP/USD': 'GBPUSD=X',
@@ -1033,11 +1039,9 @@ async function fetchLiveMarket() {
     }
 }
 
-// Lancement immédiat au démarrage + rafraîchissement toutes les 10 secondes
 fetchLiveMarket();
 setInterval(fetchLiveMarket, 10000);
 
-// Cours en direct (Actions + Indices + Devises)
 app.get('/api/market/all', async (req, res) => {
     if (Object.keys(liveQuotesCache).length === 0) {
         await fetchLiveMarket();
@@ -1048,7 +1052,6 @@ app.get('/api/market/all', async (req, res) => {
     res.json({ success: true, quotes: liveQuotesCache });
 });
 
-// Courbes historiques réelles (1J, 7J, 1M, 6M, 1A)
 app.get('/api/market/chart/:ticker', async (req, res) => {
     const ySymbol = YAHOO_MAP[req.params.ticker] || req.params.ticker;
     const period = req.query.period || '1y';

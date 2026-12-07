@@ -172,7 +172,6 @@ function tickMarket() {
 function applyLiveQuotes(quotes) {
     if (!quotes || Object.keys(quotes).length === 0) return;
 
-    // Coupe la simulation aléatoire dès que les vrais cours Yahoo arrivent
     if (marketInterval) {
         clearInterval(marketInterval);
         isLive = false;
@@ -827,7 +826,7 @@ async function adminFetch(url, options = {}) {
         ...options,
         headers: { ...(options.headers || {}), 'Authorization': 'Bearer ' + token }
     });
-    if (res.status === 401) {
+    if (res.status === 401 || res.status === 403) {
         sessionStorage.removeItem('tradelab_admin_token');
         window.location.href = '../connexion/'; 
     }
@@ -1349,7 +1348,6 @@ document.addEventListener('DOMContentLoaded', () => {
         initPortfolio();
     }
 
-    // --- NAVIGATION LOGO ET BOUTON ---
     const navLogoBtn = document.getElementById('nav-logo-btn');
     if (navLogoBtn) {
         navLogoBtn.addEventListener('click', () => window.location.href = '/index.html');
@@ -1360,7 +1358,6 @@ document.addEventListener('DOMContentLoaded', () => {
         btnLoginNav.addEventListener('click', () => window.location.href = '/rejoindre/');
     }
 
-    // --- AFFICHER / MASQUER LE MOT DE PASSE ---
     const toggleBtn = document.getElementById('toggle-password');
     const passwordInput = document.getElementById('password');
     if (toggleBtn && passwordInput) {
@@ -1378,7 +1375,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // --- SOUMISSION DU FORMULAIRE PROFESSEUR ---
     const profForm = document.getElementById('prof-form');
     if (profForm) {
         const champ = document.getElementById('password-field');
@@ -1450,7 +1446,14 @@ document.addEventListener('DOMContentLoaded', () => {
         errorAlert.classList.add('hidden');
     }
 
-    // Bascule onglets Connexion / Inscription
+    function resetToStudentLogin(msg) {
+        localStorage.removeItem('tradelab_account_token');
+        localStorage.removeItem('tradelab_student_account');
+        sessionsHub.classList.add('hidden');
+        authBox.classList.remove('hidden');
+        if (msg) showError(msg);
+    }
+
     tabLogin.addEventListener('click', () => {
         clearError();
         loginForm.classList.remove('hidden');
@@ -1523,6 +1526,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 clearError();
                 const sessionId = btn.dataset.sessionId;
                 const accountToken = localStorage.getItem('tradelab_account_token');
+
+                if (!accountToken || accountToken === 'undefined' || accountToken === 'null') {
+                    resetToStudentLogin("Session expirée. Veuillez vous reconnecter.");
+                    return;
+                }
+
                 btn.disabled = true;
                 btn.textContent = 'Ouverture...';
 
@@ -1536,6 +1545,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         body: JSON.stringify({ sessionId })
                     });
                     const data = await res.json();
+
+                    if (res.status === 401 || res.status === 403) {
+                        resetToStudentLogin("Session expirée (" + (data.message || "Jeton invalide") + "). Veuillez vous reconnecter.");
+                        return;
+                    }
+
                     if (!res.ok || !data.success) {
                         showError(data.message || "Impossible de reprendre cette session.");
                         btn.disabled = false;
@@ -1559,31 +1574,29 @@ document.addEventListener('DOMContentLoaded', () => {
         renderJoinedSessions(sessions);
     }
 
-    // Si déjà connecté avec un compte étudiant, affiche directement ses sessions
     const savedAccountToken = localStorage.getItem('tradelab_account_token');
     const savedAccountStr = localStorage.getItem('tradelab_student_account');
-    if (savedAccountToken && savedAccountStr) {
+    if (savedAccountToken && savedAccountToken !== 'undefined' && savedAccountToken !== 'null' && savedAccountStr) {
         try {
             const student = JSON.parse(savedAccountStr);
             openSessionsHub(student, []);
             fetch('/api/student/my-sessions', {
                 headers: { 'Authorization': 'Bearer ' + savedAccountToken }
             })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.success) renderJoinedSessions(data.sessions);
-                    else {
-                        localStorage.removeItem('tradelab_account_token');
-                        localStorage.removeItem('tradelab_student_account');
-                        sessionsHub.classList.add('hidden');
-                        authBox.classList.remove('hidden');
+                .then(async r => {
+                    const data = await r.json();
+                    if (r.ok && data.success) {
+                        renderJoinedSessions(data.sessions);
+                    } else {
+                        resetToStudentLogin("Veuillez vous reconnecter avec votre numéro étudiant.");
                     }
                 })
                 .catch(() => {});
-        } catch (e) {}
+        } catch (e) {
+            resetToStudentLogin();
+        }
     }
 
-    // Soumission Connexion
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearError();
@@ -1608,7 +1621,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 })
             });
             const data = await res.json();
-            if (!res.ok || !data.success) {
+            if (!res.ok || !data.success || !data.accountToken) {
                 showError(data.message || "Identifiants incorrects.");
                 return;
             }
@@ -1623,7 +1636,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Soumission Inscription
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearError();
@@ -1649,7 +1661,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 })
             });
             const data = await res.json();
-            if (!res.ok || !data.success) {
+            if (!res.ok || !data.success || !data.accountToken) {
                 showError(data.message || "Impossible de créer le compte.");
                 return;
             }
@@ -1664,13 +1676,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Rejoindre une nouvelle session avec un code
     joinNewCodeForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearError();
         const codeInput = document.getElementById('new-session-code');
         const btn = document.getElementById('join-code-btn');
         const accountToken = localStorage.getItem('tradelab_account_token');
+
+        if (!accountToken || accountToken === 'undefined' || accountToken === 'null') {
+            resetToStudentLogin("Votre session de connexion a expiré. Reconnectez-vous.");
+            return;
+        }
 
         btn.disabled = true;
         btn.textContent = 'Vérification...';
@@ -1685,6 +1701,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({ code: codeInput.value })
             });
             const data = await res.json();
+
+            if (res.status === 401 || res.status === 403) {
+                resetToStudentLogin("Session expirée (" + (data.message || "Jeton invalide") + "). Veuillez vous reconnecter.");
+                return;
+            }
+
             if (!res.ok || !data.success) {
                 showError(data.message || "Code invalide.");
                 return;
@@ -1698,7 +1720,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Déconnexion depuis le hub
     hubLogoutBtn.addEventListener('click', () => {
         localStorage.removeItem('tradelab_account_token');
         localStorage.removeItem('tradelab_student_account');
@@ -2946,7 +2967,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 // 14. PARAMÈTRES (thème, langue, accessibilité)
 // ==========================================
 const dico = {
-  // ----- Navigation & Profil -----
   "Accueil": "Home",
   "Trader & Investir": "Trade & Invest",
   "Actions": "Stocks",
@@ -2964,8 +2984,6 @@ const dico = {
   "Professeur": "Teacher",
   "Administrateur": "Administrator",
   "Élève (Simulation)": "Student (Simulation)",
-
-  // ----- Page d'accueil -----
   "Bienvenue sur TradeLab": "Welcome to TradeLab",
   "Simulateur boursier": "Stock Market Simulator",
   "Votre portefeuille": "Your portfolio",
@@ -2981,8 +2999,6 @@ const dico = {
   "Votre watchlist est vide. Cliquez sur l'étoile ☆ d'une action pour la suivre ici.": "Your watchlist is empty. Click the ☆ star on a stock to track it here.",
   "Ajouter à la watchlist": "Add to watchlist",
   "Retirer de la watchlist": "Remove from watchlist",
-
-  // ----- Page Paramètres -----
   "Personnalisez votre expérience sur TradeLab": "Customize your experience on TradeLab",
   "Apparence": "Appearance",
   "Thème": "Theme",
@@ -3001,8 +3017,6 @@ const dico = {
   "Très grand": "Extra large",
   "Contraste élevé": "High contrast",
   "Renforcer les contrastes": "Increase contrast",
-
-  // ----- Classement -----
   "Classement général": "Overall ranking",
   "Rang": "Rank",
   "Participant": "Participant",
@@ -3014,8 +3028,6 @@ const dico = {
   "Rechercher un participant...": "Search a participant...",
   "Rechercher un trader...": "Search a trader...",
   "Aucun participant": "No participants",
-
-  // ----- Connexion / Rejoindre / Admin -----
   "Rejoindre une session": "Join a session",
   "Connexion étudiant": "Student login",
   "Première inscription": "First registration",
@@ -3040,8 +3052,6 @@ const dico = {
   "Créer une session": "Create a session",
   "Clôturer la session": "Close session",
   "Aucune session active.": "No active sessions.",
-
-  // ----- Portefeuille -----
   "Compte Virtuel": "Virtual account",
   "Valeur Totale": "Total value",
   "Solde Disponible": "Available balance",
@@ -3074,8 +3084,6 @@ const dico = {
   "Chargement...": "Loading...",
   "Impossible de charger le portefeuille.": "Unable to load the portfolio.",
   "Erreur de chargement.": "Loading error.",
-
-  // ----- Actions / Indices / Devises -----
   "Aller à": "Go to",
   "1J": "1D",
   "7J": "7D",
@@ -3095,8 +3103,6 @@ const dico = {
   "Variation 6 mois": "6-month change",
   "Paire de devises": "Currency pair",
   "Indice boursier": "Stock index",
-
-  // ----- Actualités -----
   "Actualités & Marchés": "News & Markets",
   "Toute l'information financière en temps réel": "All financial news in real time",
   "Catégorie": "Category",
@@ -3119,8 +3125,6 @@ const dico = {
   "Aucun article ne correspond à vos critères.": "No article matches your criteria.",
   "Impossible de charger les actualités.": "Unable to load the news.",
   "Lire l'article": "Read the article",
-
-  // ----- Pied de page & Mentions légales -----
   "Mentions légales": "Legal Notice",
   "Mentions Légales": "Legal Notice",
   "Conditions générales d'utilisation": "Terms of Use",
