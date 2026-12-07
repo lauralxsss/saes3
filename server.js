@@ -95,6 +95,7 @@ function verifierJeton(req, res, next) {
 function toParticipant(p) {
     return {
         id: p.id,
+        studentNumber: p.student_number || null,
         name: p.name,
         email: p.email,
         value: Number(p.value),
@@ -180,7 +181,7 @@ async function cachedFetch(key, urls, ttlMs) {
 
 
 // ==========================================
-// ROUTES API - AUTHENTIFICATION
+// ROUTES API - AUTHENTIFICATION ADMIN
 // ==========================================
 
 app.post('/api/auth/admin-login', (req, res) => {
@@ -296,122 +297,258 @@ app.post('/api/admin/sessions/:id/close', wrap(async (req, res) => {
         return res.status(404).json({ success: false, message: "Session introuvable." });
     }
 
-    console.log(" Session clôturée :", req.params.id);
+    console.log("🔒 Session clôturée :", req.params.id);
     res.json({ success: true, message: "Session clôturée avec succès." });
 }));
 
 
 // ==========================================
-// ROUTES API - PARCOURS ÉLÈVE
+// OUTILS MOTS DE PASSE & NUMÉRO ÉTUDIANT
 // ==========================================
 
-app.post('/api/student/join', wrap(async (req, res) => {
-    const { email, sessionCode } = req.body;
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `${salt}:${hash}`;
+}
 
-    if (!email || !sessionCode) {
-        return res.status(400).json({ success: false, message: "Email et code de session obligatoires." });
+function verifyPassword(password, stored) {
+    if (!stored || !stored.includes(':')) return false;
+    const [salt, key] = stored.split(':');
+    const keyBuffer = Buffer.from(key, 'hex');
+    const derivedKey = crypto.scryptSync(password, salt, 64);
+    return keyBuffer.length === derivedKey.length && crypto.timingSafeEqual(keyBuffer, derivedKey);
+}
+
+// Vérifie le format à 8 chiffres (ex : 12402285 -> 1/2 + année 18..27 + 5 chiffres)
+function isValidStudentNumber(num) {
+    return /^[12](1[89]|2[0-7])\d{5}$/.test(num);
+}
+
+async function getStudentJoinedSessions(studentNumber) {
+    const { data: participations, error: errPart } = await supabase
+        .from('tl_participants')
+        .select('*')
+        .eq('student_number', studentNumber)
+        .order('created_at', { ascending: false });
+    if (errPart) throw errPart;
+
+    if (!participations || participations.length === 0) return [];
+
+    const sessionIds = [...new Set(participations.map(p => p.session_id))];
+    const { data: sessions, error: errSess } = await supabase
+        .from('tl_sessions')
+        .select('*')
+        .in('id', sessionIds);
+    if (errSess) throw errSess;
+
+    const sessionMap = Object.fromEntries((sessions || []).map(s => [s.id, s]));
+
+    return participations
+        .filter(p => sessionMap[p.session_id])
+        .map(p => {
+            const s = sessionMap[p.session_id];
+            return {
+                participantId: p.id,
+                sessionId: s.id,
+                sessionName: s.name,
+                code: s.code,
+                startDate: s.start_date,
+                endDate: s.end_date,
+                initialCapital: Number(s.initial_capital),
+                currentValue: Number(p.value),
+                cash: Number(p.cash),
+                isActive: Boolean(s.is_active)
+            };
+        });
+}
+
+// ==========================================
+// ROUTES API - PARCOURS ÉLÈVE SÉCURISÉ
+// ==========================================
+
+// 1. Inscription étudiant (Numéro étu à 8 chiffres + Nom + Mot de passe)
+app.post('/api/student/register', wrap(async (req, res) => {
+    const rawNum = String(req.body.studentNumber || '').replace(/\s+/g, '');
+    const name = String(req.body.name || '').trim();
+    const password = String(req.body.password || '');
+
+    if (!rawNum || !name || !password) {
+        return res.status(400).json({ success: false, message: "Tous les champs sont obligatoires." });
+    }
+    if (!isValidStudentNumber(rawNum)) {
+        return res.status(400).json({
+            success: false,
+            message: "Numéro étudiant invalide (8 chiffres requis, ex : 12402285)."
+        });
+    }
+    if (password.length < 4) {
+        return res.status(400).json({ success: false, message: "Le mot de passe doit contenir au moins 4 caractères." });
     }
 
-    const session = await findSessionByCode(sessionCode.trim().toUpperCase());
+    const { data: existing } = await supabase
+        .from('tl_students')
+        .select('student_number')
+        .eq('student_number', rawNum)
+        .maybeSingle();
 
+    if (existing) {
+        return res.status(409).json({ success: false, message: "Ce numéro étudiant possède déjà un compte. Connectez-vous." });
+    }
+
+    const { error } = await supabase.from('tl_students').insert({
+        student_number: rawNum,
+        name,
+        password_hash: hashPassword(password)
+    });
+    if (error) throw error;
+
+    const accountToken = creerJeton({ role: 'student_account', studentNumber: rawNum, name });
+
+    res.status(201).json({
+        success: true,
+        accountToken,
+        student: { studentNumber: rawNum, name },
+        sessions: []
+    });
+}));
+
+// 2. Connexion étudiant (Numéro étu à 8 chiffres + Mot de passe)
+app.post('/api/student/login', wrap(async (req, res) => {
+    const rawNum = String(req.body.studentNumber || '').replace(/\s+/g, '');
+    const password = String(req.body.password || '');
+
+    if (!rawNum || !password) {
+        return res.status(400).json({ success: false, message: "Numéro étudiant et mot de passe requis." });
+    }
+    if (!isValidStudentNumber(rawNum)) {
+        return res.status(400).json({
+            success: false,
+            message: "Numéro étudiant invalide (8 chiffres requis, ex : 12402285)."
+        });
+    }
+
+    const { data: student, error } = await supabase
+        .from('tl_students')
+        .select('*')
+        .eq('student_number', rawNum)
+        .maybeSingle();
+    if (error) throw error;
+
+    if (!student || !verifyPassword(password, student.password_hash)) {
+        return res.status(401).json({ success: false, message: "Numéro étudiant ou mot de passe incorrect." });
+    }
+
+    const sessions = await getStudentJoinedSessions(student.student_number);
+    const accountToken = creerJeton({
+        role: 'student_account',
+        studentNumber: student.student_number,
+        name: student.name
+    });
+
+    res.json({
+        success: true,
+        accountToken,
+        student: { studentNumber: student.student_number, name: student.name },
+        sessions
+    });
+}));
+
+// 3. Récupérer les sessions déjà rejointes par l'étudiant connecté
+app.get('/api/student/my-sessions', verifierJeton, wrap(async (req, res) => {
+    const studentNumber = req.user.studentNumber;
+    if (!studentNumber) {
+        return res.status(401).json({ success: false, message: "Compte étudiant requis." });
+    }
+    const sessions = await getStudentJoinedSessions(studentNumber);
+    res.json({ success: true, sessions });
+}));
+
+// 4. Reprendre une session déjà rejointe (sans remettre le code)
+app.post('/api/student/select-session', verifierJeton, wrap(async (req, res) => {
+    const studentNumber = req.user.studentNumber;
+    const { sessionId } = req.body;
+
+    if (!studentNumber || !sessionId) {
+        return res.status(400).json({ success: false, message: "Session invalide." });
+    }
+
+    const { data: participant, error: errPart } = await supabase
+        .from('tl_participants')
+        .select('*')
+        .eq('session_id', sessionId)
+        .eq('student_number', studentNumber)
+        .maybeSingle();
+    if (errPart) throw errPart;
+
+    if (!participant) {
+        return res.status(403).json({ success: false, message: "Vous n'êtes pas inscrit à cette session." });
+    }
+
+    const { data: session } = await supabase
+        .from('tl_sessions')
+        .select('*')
+        .eq('id', sessionId)
+        .single();
+
+    if (!session || !session.is_active) {
+        return res.status(400).json({ success: false, message: "Cette session est clôturée." });
+    }
+
+    res.json({
+        success: true,
+        sessionId: session.id,
+        sessionName: session.name,
+        participant: toParticipant(participant),
+        token: creerJeton({
+            role: 'student',
+            participantId: participant.id,
+            sessionId: session.id,
+            studentNumber
+        })
+    });
+}));
+
+// 5. Rejoindre une NOUVELLE session avec son code (étudiant connecté)
+app.post('/api/student/join-with-code', verifierJeton, wrap(async (req, res) => {
+    const studentNumber = req.user.studentNumber;
+    const code = String(req.body.code || '').trim().toUpperCase();
+
+    if (!studentNumber) {
+        return res.status(401).json({ success: false, message: "Veuillez d'abord vous connecter avec votre numéro étudiant." });
+    }
+    if (!code) {
+        return res.status(400).json({ success: false, message: "Veuillez entrer un code de session." });
+    }
+
+    const session = await findSessionByCode(code);
     if (!session) {
         return res.status(404).json({ success: false, message: "Code de session invalide." });
     }
-
     if (!session.is_active) {
         return res.status(400).json({ success: false, message: "Cette session est terminée." });
     }
 
-    const { data: existing, error: errExisting } = await supabase
-        .from('tl_participants')
-        .select('id')
-        .eq('session_id', session.id)
-        .eq('email', email)
-        .maybeSingle();
-    if (errExisting) throw errExisting;
-
-    if (existing) {
-        return res.status(400).json({ success: false, message: "Vous avez déjà rejoint cette session." });
-    }
-
-    const { error } = await supabase.from('tl_participants').insert({
-        id: `el_${Date.now()}`,
-        session_id: session.id,
-        name: email.split('@')[0],
-        email,
-        value: session.initial_capital,
-        cash: session.initial_capital,
-        positions: 0,
-        status: "🟢 Connecté"
-    });
-    if (error) throw error;
-
-    res.json({
-        success: true,
-        message: "Session rejointe avec succès !",
-        sessionId: session.id,
-        sessionName: session.name,
-        code: session.code
-    });
-}));
-
-app.post('/api/student/verify-code', wrap(async (req, res) => {
-    const { code } = req.body;
-
-    if (!code || !code.trim()) {
-        return res.status(400).json({ success: false, error: 'empty', message: "Veuillez entrer un code de session." });
-    }
-
-    const session = await findSessionByCode(code.toUpperCase().trim());
-
-    if (!session) {
-        return res.status(404).json({ success: false, error: 'invalid', message: "Code invalide ou expiré. Vérifiez votre code et réessayez." });
-    }
-
-    if (!session.is_active) {
-        return res.status(400).json({ success: false, error: 'deactivated', message: "Cette session a été désactivée ou est terminée." });
-    }
-
     const today = new Date().toISOString().split('T')[0];
     if (session.end_date && today > session.end_date) {
-        return res.status(400).json({ success: false, error: 'expired', message: "Ce code a expiré." });
+        return res.status(400).json({ success: false, message: "Ce code de session a expiré." });
     }
 
-    res.json({
-        success: true,
-        session: {
-            id: session.id,
-            name: session.name,
-            startDate: session.start_date,
-            endDate: session.end_date,
-            initialCapital: Number(session.initial_capital),
-            institution: "TradeLab Academic Platform"
-        }
-    });
-}));
+    const { data: student } = await supabase
+        .from('tl_students')
+        .select('name')
+        .eq('student_number', studentNumber)
+        .single();
 
-app.post('/api/student/start-simulation', wrap(async (req, res) => {
-    const { sessionId, studentName } = req.body;
+    const studentName = student?.name || req.user.name || studentNumber;
+    const email = `${studentNumber}@etu.tradelab.fr`;
 
-    const { data: session, error: errSession } = await supabase
-        .from('tl_sessions')
-        .select('*')
-        .eq('id', sessionId)
-        .maybeSingle();
-    if (errSession) throw errSession;
-
-    if (!session || !session.is_active) {
-        return res.status(400).json({ success: false, message: "Session invalide ou inactive." });
-    }
-
-    const name = studentName && studentName.trim() ? studentName.trim() : `Étudiant_${Math.floor(Math.random() * 900 + 100)}`;
-    const email = `${name.toLowerCase().replace(/\s+/g, '')}@etudiant.fr`;
-
+    // Vérifie si l'étudiant a déjà rejoint cette session auparavant
     let { data: participant, error: errPart } = await supabase
         .from('tl_participants')
         .select('*')
         .eq('session_id', session.id)
-        .eq('email', email)
+        .eq('student_number', studentNumber)
         .maybeSingle();
     if (errPart) throw errPart;
 
@@ -421,7 +558,8 @@ app.post('/api/student/start-simulation', wrap(async (req, res) => {
             .insert({
                 id: `el_${Date.now()}`,
                 session_id: session.id,
-                name,
+                student_number: studentNumber,
+                name: `${studentName} (${studentNumber})`,
                 email,
                 value: session.initial_capital,
                 cash: session.initial_capital,
@@ -439,7 +577,12 @@ app.post('/api/student/start-simulation', wrap(async (req, res) => {
         sessionId: session.id,
         sessionName: session.name,
         participant: toParticipant(participant),
-        token: creerJeton({ role: 'student', participantId: participant.id, sessionId: session.id })
+        token: creerJeton({
+            role: 'student',
+            participantId: participant.id,
+            sessionId: session.id,
+            studentNumber
+        })
     });
 }));
 

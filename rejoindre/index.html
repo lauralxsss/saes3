@@ -12,6 +12,7 @@
     
     <link href="/css/style.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/socket.io/socket.io.js" defer></script>
     <script src="/js/script.js" defer></script>
 
     <!-- tag meta pour le SEO -->
@@ -31,18 +32,18 @@
         {
             "@context": "https://schema.org",
             "@type": "Organization",
-        "name": "TradeLabE",
-        "url": "https://saes3.onrender.com/rejoindre/",
-        "logo": "https://saes3.onrender.com/favicons/favicon-256x256.png", 
-        "sameAs": [
-            ""
-        ],
-        "contactPoint": {
-            "@type": "ContactPoint",
-            "email": "fatih.tursun@univ-lyon1.fr",
-            "contactType": "technical support"
+            "name": "TradeLabE",
+            "url": "https://saes3.onrender.com/rejoindre/",
+            "logo": "https://saes3.onrender.com/favicons/favicon-256x256.png", 
+            "sameAs": [
+                ""
+            ],
+            "contactPoint": {
+                "@type": "ContactPoint",
+                "email": "fatih.tursun@univ-lyon1.fr",
+                "contactType": "technical support"
+            }
         }
-    }
     </script>
     <script type="application/ld+json">
     {
@@ -71,66 +72,101 @@
         </ul>
 
         <div class="nav-auth">
-        <button class="btn-primary" onclick="window.location.href='/rejoindre/'">Connexion</button>        </div>
+            <button class="btn-primary" onclick="window.location.href='/rejoindre/'">Connexion</button>
+        </div>
     </nav>
 
     <div class="auth-container">
-        <div class="auth-card">
+        <div class="auth-card" style="max-width: 520px; width: 100%;">
             <div class="auth-logo" onclick="window.location.href='../index.html'">
                 <i class="fa-solid fa-chart-line"></i> TradeLab
             </div>
 
-            <h1 class="auth-title">Rejoindre une simulation</h1>
-            <p class="auth-subtitle">Entrez le code unique fourni par votre enseignant pour accéder à votre espace de trading.</p>
+            <div id="auth-error-alert" class="alert-error hidden" style="margin-bottom: 16px;">
+                <i class="fa-solid fa-circle-exclamation"></i> <span id="auth-error-message">Message d'erreur</span>
+            </div>
 
-            <form id="code-form" class="auth-form">
-                <div class="field">
-                    <label for="session-code">Code de session</label>
-                    <input type="text" id="session-code" class="input-session-code" placeholder="Ex: B7K4P9" autocomplete="off" required>
+
+            <div id="student-auth-box">
+                <h1 class="auth-title">Accès étudiant</h1>
+                <p class="auth-subtitle">Connectez-vous avec votre numéro étudiant à 8 chiffres pour retrouver vos sessions.</p>
+
+                <!-- Onglets Connexion / Inscription -->
+                <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                    <button type="button" id="tab-login" class="btn-primary" style="flex: 1; padding: 10px;">
+                        Connexion
+                    </button>
+                    <button type="button" id="tab-register" class="btn-outline" style="flex: 1; padding: 10px;">
+                        Première inscription
+                    </button>
                 </div>
 
-                <div id="error-alert" class="alert-error hidden">
-                    <i class="fa-solid fa-circle-exclamation"></i> <span id="error-message">Message d'erreur</span>
-                </div>
-
-                <button type="submit" id="validate-btn" class="btn-primary auth-submit-btn">
-                    <span id="btn-text">Valider le code</span>
-                    <i id="btn-spinner" class="fa-solid fa-spinner fa-spin hidden"></i>
-                </button>
-            </form>
-
-            <div id="simulation-preview" class="simulation-preview hidden">
-                <div class="preview-header">
-                    <span class="preview-badge">Session vérifiée</span>
-                    <h3 id="prev-name" class="preview-title">Nom de la simulation</h3>
-                </div>
-
-                <div class="preview-details">
-                    <div class="preview-row">
-                        <span class="preview-label">Établissement</span>
-                        <span id="prev-institution" class="preview-val">TradeLab Academic</span>
+                <!-- Formulaire de Connexion -->
+                <form id="student-login-form" class="auth-form">
+                    <div class="field">
+                        <label for="login-etu">Numéro étudiant</label>
+                        <input type="text" id="login-etu" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"
+                               placeholder="Ex : 12402285" autocomplete="username" required>
                     </div>
-                    <div class="preview-row">
-                        <span class="preview-label">Période</span>
-                        <span id="prev-dates" class="preview-val">Du 01/10/2026 au 31/10/2026</span>
+
+                    <div class="field">
+                        <label for="login-pass">Mot de passe</label>
+                        <input type="password" id="login-pass" placeholder="Votre mot de passe" autocomplete="current-password" required>
                     </div>
-                    <div class="preview-row">
-                        <span class="preview-label">Capital initial</span>
-                        <span id="prev-capital" class="preview-val num-font">100 000,00 €</span>
+
+                    <button type="submit" id="login-submit-btn" class="btn-primary auth-submit-btn">
+                        Se connecter
+                    </button>
+                </form>
+
+                <!-- Formulaire d'Inscription -->
+                <form id="student-register-form" class="auth-form hidden">
+                    <div class="field">
+                        <label for="reg-etu">Numéro étudiant (8 chiffres)</label>
+                        <input type="text" id="reg-etu" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"
+                               placeholder="Ex : 12402285" required>
                     </div>
+
+                    <div class="field">
+                        <label for="reg-name">Prénom et Nom</label>
+                        <input type="text" id="reg-name" placeholder="Ex : Thomas Martin" autocomplete="name" required>
+                    </div>
+
+                    <div class="field">
+                        <label for="reg-pass">Choisir un mot de passe</label>
+                        <input type="password" id="reg-pass" minlength="4" placeholder="4 caractères minimum" autocomplete="new-password" required>
+                    </div>
+
+                    <button type="submit" id="reg-submit-btn" class="btn-primary auth-submit-btn">
+                        Créer mon compte
+                    </button>
+                </form>
+            </div>
+
+       
+            <div id="student-sessions-hub" class="hidden" style="text-align: left;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #2A2E39; padding-bottom: 16px; margin-bottom: 20px;">
+                    <div>
+                        <h2 id="hub-student-welcome" style="color: #fff; font-size: 1.3rem; margin: 0 0 4px 0;">Bonjour</h2>
+                        <span id="hub-student-number" style="color: #94A3B8; font-size: 0.85rem;">Numéro étudiant : —</span>
+                    </div>
+                    <button type="button" id="hub-logout-btn" class="btn-outline" style="padding: 6px 12px; font-size: 0.8rem;">
+                        Déconnexion
+                    </button>
                 </div>
 
-                <div class="field" style="margin-top: 16px;">
-                    <label for="student-name">Votre nom / pseudo</label>
-                    <input type="text" id="student-name" placeholder="Ex: Thomas Martin" required>
-                </div>
+                <h3 style="color: #fff; font-size: 1rem; margin-bottom: 12px;">Sessions déjà rejointes</h3>
+                <div id="joined-sessions-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px;"></div>
 
-                <button type="button" id="start-btn" class="btn-primary auth-submit-btn" style="margin-top: 16px;">
-                    Commencer la simulation
-                </button>
-                <button type="button" id="back-btn" class="btn-outline" style="width: 100%; margin-top: 8px;">
-                    Saisir un autre code
-                </button>
+                <div style="border-top: 1px solid #2A2E39; padding-top: 20px;">
+                    <h3 style="color: #fff; font-size: 1rem; margin-bottom: 10px;">Rejoindre une nouvelle session</h3>
+                    <form id="join-new-code-form" style="display: flex; gap: 10px; align-items: stretch;">
+                        <input type="text" id="new-session-code" class="input-session-code" maxlength="6" placeholder="Ex : B7K4P9" autocomplete="off" required style="flex: 1;">
+                        <button type="submit" id="join-code-btn" class="btn-primary" style="padding: 0 20px;">
+                            Rejoindre
+                        </button>
+                    </form>
+                </div>
             </div>
 
             <div class="auth-footer">

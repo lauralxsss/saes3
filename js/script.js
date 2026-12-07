@@ -133,7 +133,7 @@ function initTradingViewCalendar() {
 }
 
 // ==========================================
-// 3. SIMULATEUR DE MARCHÉ (Effet Flash & Yahoo Finance)
+// 3. SIMULATEUR DE MARCHÉ (Effet Flash & Temps Réel Yahoo)
 // ==========================================
 let marketInterval;
 let isLive = false;
@@ -172,6 +172,7 @@ function tickMarket() {
 function applyLiveQuotes(quotes) {
     if (!quotes || Object.keys(quotes).length === 0) return;
 
+    // Coupe la simulation aléatoire dès que les vrais cours Yahoo arrivent
     if (marketInterval) {
         clearInterval(marketInterval);
         isLive = false;
@@ -185,6 +186,7 @@ function applyLiveQuotes(quotes) {
             const oldPrice = item.prix;
             item.prix = q.price;
             item.hist['1J'] = (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '%';
+            if (q.peRatio && item.per) item.per = String(q.peRatio);
 
             const card = document.getElementById(`trader-${item.ticker}`);
             if (card) {
@@ -222,10 +224,12 @@ async function syncYahooMarketData() {
     }
 }
 
-if (typeof io !== 'undefined') {
-    const marketSocket = io();
-    marketSocket.on('market:update', applyLiveQuotes);
-}
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof io !== 'undefined') {
+        const marketSocket = io();
+        marketSocket.on('market:update', applyLiveQuotes);
+    }
+});
 
 // =======================
 // Page Trader & Investir
@@ -911,7 +915,6 @@ function renderAdminSessions(sessions) {
     if (!container) return;
     container.innerHTML = '';
 
-    // Ne garde que les sessions actives et non clôturées
     const activeSessions = (sessions || []).filter(
         s => s.isActive && !closedSessionIds.has(String(s.id))
     );
@@ -931,7 +934,7 @@ function renderAdminSessions(sessions) {
         if (session.participants && session.participants.length > 0) {
             studentsHtml = session.participants.map(p => `
                 <div class="student-row-item">
-                    <span><strong>${p.name}</strong> <span class="text-secondary">(${p.email || 'N/A'})</span></span>
+                    <span><strong>${p.name}</strong> <span class="text-secondary">(${p.studentNumber || p.email || 'N/A'})</span></span>
                     <span class="num-font">${new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(p.value)}</span>
                 </div>
             `).join('');
@@ -1083,20 +1086,33 @@ function updateAuthUI() {
     const adminToken = sessionStorage.getItem('tradelab_admin_token');
     const studentToken = localStorage.getItem('tradelab_token');
     const studentDataStr = localStorage.getItem('tradelab_participant');
+    const accountDataStr = localStorage.getItem('tradelab_student_account');
 
     let pseudo = "";
+    let subLabel = "";
     let role = "";
     let initials = "";
 
     if (adminToken) {
         role = "admin";
         pseudo = "Professeur";
+        subLabel = "Administrateur";
         initials = "PR";
     } else if (studentToken && studentDataStr) {
         role = "student";
         try {
             const part = JSON.parse(studentDataStr);
-            pseudo = part.name;
+            const acc = accountDataStr ? JSON.parse(accountDataStr) : null;
+            pseudo = acc ? acc.name : part.name;
+            subLabel = acc ? `Étu : ${acc.studentNumber}` : "Élève (Simulation)";
+            initials = pseudo.substring(0, 2).toUpperCase();
+        } catch (e) {}
+    } else if (accountDataStr) {
+        role = "student_account";
+        try {
+            const acc = JSON.parse(accountDataStr);
+            pseudo = acc.name;
+            subLabel = `Étu : ${acc.studentNumber}`;
             initials = pseudo.substring(0, 2).toUpperCase();
         } catch (e) {}
     }
@@ -1121,10 +1137,14 @@ function updateAuthUI() {
             `;
         } else {
             menuLinks = `
-                <a href="../portefeuille/index.html" style="${linkStyle}" ${hoverFx}>
-                    <i class="fa-solid fa-wallet" style="margin-right: 8px; width: 16px; text-align: center;"></i> Mon Portefeuille
+                <a href="/rejoindre/" style="${linkStyle}" ${hoverFx}>
+                    <i class="fa-solid fa-layer-group" style="margin-right: 8px; width: 16px; text-align: center;"></i> Mes Sessions
                 </a>
-                <a href="../parametre/parametre.html" style="${linkStyle}" ${hoverFx}>
+                ${role === 'student' ? `
+                <a href="/portefeuille/index.html" style="${linkStyle}" ${hoverFx}>
+                    <i class="fa-solid fa-wallet" style="margin-right: 8px; width: 16px; text-align: center;"></i> Mon Portefeuille
+                </a>` : ''}
+                <a href="/parametre/parametre.html" style="${linkStyle}" ${hoverFx}>
                     <i class="fa-solid fa-gear" style="margin-right: 8px; width: 16px; text-align: center;"></i> Paramètres
                 </a>
             `;
@@ -1137,7 +1157,7 @@ function updateAuthUI() {
             <div class="profile-dropdown" style="display: none; position: absolute; right: 0; top: 50px; background: #151924; border: 1px solid #2A2E39; border-radius: 8px; width: 220px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 9999; padding: 10px;">
                 <div style="padding: 10px; border-bottom: 1px solid #2A2E39; margin-bottom: 5px;">
                     <strong style="color: white; display: block; font-size: 1rem;">${pseudo}</strong>
-                    <span style="font-size: 0.8rem; color: #94A3B8;">${role === 'admin' ? 'Administrateur' : 'Élève (Simulation)'}</span>
+                    <span style="font-size: 0.8rem; color: #94A3B8;">${subLabel}</span>
                 </div>
                 
                 ${menuLinks}
@@ -1167,6 +1187,8 @@ function updateAuthUI() {
         const logoutBtn = profileContainer.querySelector('#logout-btn');
         logoutBtn.addEventListener('click', () => {
             sessionStorage.removeItem('tradelab_admin_token');
+            localStorage.removeItem('tradelab_account_token');
+            localStorage.removeItem('tradelab_student_account');
             localStorage.removeItem('tradelab_token');
             localStorage.removeItem('tradelab_participant');
             localStorage.removeItem('tradelab_active_session_id');
@@ -1295,145 +1317,299 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ==========================================
-// 8. PARCOURS ÉLÈVE : GESTION DE LA PAGE REJOINDRE
+// 8. PARCOURS ÉLÈVE : NUMÉRO ÉTU (8 CHIFFRES) + MDP & SESSIONS REJOINTES
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
-    const codeForm = document.getElementById('code-form');
-    if (!codeForm) return; 
+    const authBox = document.getElementById('student-auth-box');
+    const sessionsHub = document.getElementById('student-sessions-hub');
+    if (!authBox || !sessionsHub) return;
 
-    const codeInput = document.getElementById('session-code');
-    const errorAlert = document.getElementById('error-alert');
-    const errorMessage = document.getElementById('error-message');
-    const validateBtn = document.getElementById('validate-btn');
-    const btnText = document.getElementById('btn-text');
-    const btnSpinner = document.getElementById('btn-spinner');
-    
-    const previewBox = document.getElementById('simulation-preview');
-    const prevName = document.getElementById('prev-name');
-    const prevInstitution = document.getElementById('prev-institution');
-    const prevDates = document.getElementById('prev-dates');
-    const prevCapital = document.getElementById('prev-capital');
-    const studentNameInput = document.getElementById('student-name');
-    const startBtn = document.getElementById('start-btn');
-    const backBtn = document.getElementById('back-btn');
+    const errorAlert = document.getElementById('auth-error-alert');
+    const errorMessage = document.getElementById('auth-error-message');
 
-    let currentValidatedSession = null;
+    const tabLogin = document.getElementById('tab-login');
+    const tabRegister = document.getElementById('tab-register');
+    const loginForm = document.getElementById('student-login-form');
+    const registerForm = document.getElementById('student-register-form');
 
-    codeForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        errorAlert.classList.add('hidden');
-        
-        const code = codeInput.value.trim();
-        if (!code) {
-            showError("Veuillez entrer un code de session.");
-            return;
-        }
+    const joinedList = document.getElementById('joined-sessions-list');
+    const joinNewCodeForm = document.getElementById('join-new-code-form');
+    const hubLogoutBtn = document.getElementById('hub-logout-btn');
 
-        setLoading(true);
+    const formatEuro = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
-        try {
-            const response = await fetch('/api/student/verify-code', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ code })
-            });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                showError(data.message || "Code invalide ou expiré. Vérifiez votre code et réessayez.");
-                setLoading(false);
-                return;
-            }
-
-            currentValidatedSession = data.session;
-            
-            prevName.innerText = data.session.name;
-            prevInstitution.innerText = data.session.institution || "TradeLab Academic";
-            prevDates.innerText = `Du ${data.session.startDate} au ${data.session.endDate}`;
-            prevCapital.innerText = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(data.session.initialCapital);
-
-            codeForm.classList.add('hidden');
-            previewBox.classList.remove('hidden');
-
-        } catch (err) {
-            console.error("Erreur réseau:", err);
-            showError("Erreur de communication avec le serveur. Veuillez réessayer.");
-        } finally {
-            setLoading(false);
-        }
-    });
-
-    startBtn.addEventListener('click', async () => {
-        const studentName = studentNameInput.value.trim();
-        if (!studentName) {
-            alert("Veuillez entrer votre nom ou pseudo pour commencer.");
-            studentNameInput.focus();
-            return;
-        }
-
-        if (!currentValidatedSession) return;
-
-        startBtn.innerText = "Initialisation...";
-        startBtn.disabled = true;
-
-        try {
-            const response = await fetch('/api/student/start-simulation', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    sessionId: currentValidatedSession.id,
-                    studentName: studentName
-                })
-            });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                alert(data.message || "Impossible de démarrer la simulation.");
-                startBtn.innerText = "Commencer la simulation";
-                startBtn.disabled = false;
-                return;
-            }
-
-            localStorage.setItem('tradelab_active_session_id', data.sessionId);
-            localStorage.setItem('tradelab_active_session_name', data.sessionName);
-            localStorage.setItem('tradelab_participant', JSON.stringify(data.participant));
-            localStorage.setItem('tradelab_token', data.token);
-
-            window.location.href = '../index.html';
-
-        } catch (err) {
-            console.error("Erreur d'initialisation:", err);
-            alert("Erreur serveur lors de la création de votre session.");
-            startBtn.innerText = "Commencer la simulation";
-            startBtn.disabled = false;
-        }
-    });
-
-    backBtn.addEventListener('click', () => {
-        previewBox.classList.add('hidden');
-        codeForm.classList.remove('hidden');
-        codeInput.value = '';
-        codeInput.focus();
-    });
+    function isValidStudentNumber(num) {
+        return /^[12](1[89]|2[0-7])\d{5}$/.test(String(num || '').replace(/\s+/g, ''));
+    }
 
     function showError(msg) {
-        errorMessage.innerText = msg;
+        errorMessage.textContent = msg;
         errorAlert.classList.remove('hidden');
     }
 
-    function setLoading(isLoading) {
-        if (isLoading) {
-            validateBtn.disabled = true;
-            btnText.classList.add('hidden');
-            btnSpinner.classList.remove('hidden');
-        } else {
-            validateBtn.disabled = false;
-            btnText.classList.remove('hidden');
-            btnSpinner.classList.add('hidden');
-        }
+    function clearError() {
+        errorAlert.classList.add('hidden');
     }
+
+    // Bascule onglets Connexion / Inscription
+    tabLogin.addEventListener('click', () => {
+        clearError();
+        loginForm.classList.remove('hidden');
+        registerForm.classList.add('hidden');
+        tabLogin.className = 'btn-primary';
+        tabRegister.className = 'btn-outline';
+    });
+
+    tabRegister.addEventListener('click', () => {
+        clearError();
+        registerForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+        tabRegister.className = 'btn-primary';
+        tabLogin.className = 'btn-outline';
+    });
+
+    function activateSessionAndRedirect(data) {
+        localStorage.setItem('tradelab_active_session_id', data.sessionId);
+        localStorage.setItem('tradelab_active_session_name', data.sessionName);
+        localStorage.setItem('tradelab_participant', JSON.stringify(data.participant));
+        localStorage.setItem('tradelab_token', data.token);
+        window.location.href = '../index.html';
+    }
+
+    function renderJoinedSessions(sessions) {
+        const activeSessionId = localStorage.getItem('tradelab_active_session_id');
+        joinedList.innerHTML = '';
+
+        if (!sessions || sessions.length === 0) {
+            joinedList.innerHTML = `
+                <p style="color: #94A3B8; font-size: 0.9rem; background: #0E1117; padding: 14px; border-radius: 8px;">
+                    Vous n'avez encore rejoint aucune session. Entrez le code donné par votre professeur ci-dessous.
+                </p>
+            `;
+            return;
+        }
+
+        sessions.forEach(s => {
+            const isCurrent = String(s.sessionId) === String(activeSessionId);
+            const card = document.createElement('div');
+            card.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #0E1117; border: 1px solid #2A2E39; border-radius: 10px; padding: 14px 16px;';
+
+            card.innerHTML = `
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                        <strong style="color: #fff; font-size: 1rem;">${s.sessionName}</strong>
+                        <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: ${s.isActive ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}; color: ${s.isActive ? '#22C55E' : '#EF4444'};">
+                            ${s.isActive ? 'Active' : 'Clôturée'}
+                        </span>
+                        ${isCurrent ? '<span style="font-size: 0.75rem; color: #3B82F6;">(Session en cours)</span>' : ''}
+                    </div>
+                    <div style="color: #94A3B8; font-size: 0.85rem;">
+                        Du ${s.startDate} au ${s.endDate} • Portefeuille : <strong style="color: #fff;">${formatEuro(s.currentValue)}</strong>
+                    </div>
+                </div>
+                <div>
+                    ${s.isActive
+                        ? `<button type="button" class="btn-primary resume-session-btn" data-session-id="${s.sessionId}" style="padding: 8px 16px; border-radius: 8px; cursor: pointer;">
+                             Reprendre <i class="fa-solid fa-arrow-right"></i>
+                           </button>`
+                        : `<span style="color: #64748B; font-size: 0.85rem;">Terminée</span>`
+                    }
+                </div>
+            `;
+            joinedList.appendChild(card);
+        });
+
+        joinedList.querySelectorAll('.resume-session-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                clearError();
+                const sessionId = btn.dataset.sessionId;
+                const accountToken = localStorage.getItem('tradelab_account_token');
+                btn.disabled = true;
+                btn.textContent = 'Ouverture...';
+
+                try {
+                    const res = await fetch('/api/student/select-session', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ' + accountToken
+                        },
+                        body: JSON.stringify({ sessionId })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        showError(data.message || "Impossible de reprendre cette session.");
+                        btn.disabled = false;
+                        btn.textContent = 'Reprendre';
+                        return;
+                    }
+                    activateSessionAndRedirect(data);
+                } catch (err) {
+                    showError("Erreur réseau.");
+                    btn.disabled = false;
+                }
+            });
+        });
+    }
+
+    function openSessionsHub(student, sessions) {
+        authBox.classList.add('hidden');
+        sessionsHub.classList.remove('hidden');
+        document.getElementById('hub-student-welcome').textContent = `Bonjour, ${student.name}`;
+        document.getElementById('hub-student-number').textContent = `Numéro étudiant : ${student.studentNumber}`;
+        renderJoinedSessions(sessions);
+    }
+
+    // Si déjà connecté avec un compte étudiant, affiche directement ses sessions
+    const savedAccountToken = localStorage.getItem('tradelab_account_token');
+    const savedAccountStr = localStorage.getItem('tradelab_student_account');
+    if (savedAccountToken && savedAccountStr) {
+        try {
+            const student = JSON.parse(savedAccountStr);
+            openSessionsHub(student, []);
+            fetch('/api/student/my-sessions', {
+                headers: { 'Authorization': 'Bearer ' + savedAccountToken }
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) renderJoinedSessions(data.sessions);
+                    else {
+                        localStorage.removeItem('tradelab_account_token');
+                        localStorage.removeItem('tradelab_student_account');
+                        sessionsHub.classList.add('hidden');
+                        authBox.classList.remove('hidden');
+                    }
+                })
+                .catch(() => {});
+        } catch (e) {}
+    }
+
+    // Soumission Connexion
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+
+        const studentNumber = document.getElementById('login-etu').value.replace(/\s+/g, '');
+        if (!isValidStudentNumber(studentNumber)) {
+            showError("Numéro étudiant invalide : renseignez vos 8 chiffres (ex : 12402285).");
+            return;
+        }
+
+        const btn = document.getElementById('login-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Connexion...';
+
+        try {
+            const res = await fetch('/api/student/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    studentNumber,
+                    password: document.getElementById('login-pass').value
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showError(data.message || "Identifiants incorrects.");
+                return;
+            }
+            localStorage.setItem('tradelab_account_token', data.accountToken);
+            localStorage.setItem('tradelab_student_account', JSON.stringify(data.student));
+            openSessionsHub(data.student, data.sessions);
+        } catch (err) {
+            showError("Erreur de communication avec le serveur.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Se connecter';
+        }
+    });
+
+    // Soumission Inscription
+    registerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+
+        const studentNumber = document.getElementById('reg-etu').value.replace(/\s+/g, '');
+        if (!isValidStudentNumber(studentNumber)) {
+            showError("Numéro étudiant invalide : renseignez vos 8 chiffres (ex : 12402285).");
+            return;
+        }
+
+        const btn = document.getElementById('reg-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Création...';
+
+        try {
+            const res = await fetch('/api/student/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    studentNumber,
+                    name: document.getElementById('reg-name').value,
+                    password: document.getElementById('reg-pass').value
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showError(data.message || "Impossible de créer le compte.");
+                return;
+            }
+            localStorage.setItem('tradelab_account_token', data.accountToken);
+            localStorage.setItem('tradelab_student_account', JSON.stringify(data.student));
+            openSessionsHub(data.student, []);
+        } catch (err) {
+            showError("Erreur de communication avec le serveur.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Créer mon compte';
+        }
+    });
+
+    // Rejoindre une nouvelle session avec un code
+    joinNewCodeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        const codeInput = document.getElementById('new-session-code');
+        const btn = document.getElementById('join-code-btn');
+        const accountToken = localStorage.getItem('tradelab_account_token');
+
+        btn.disabled = true;
+        btn.textContent = 'Vérification...';
+
+        try {
+            const res = await fetch('/api/student/join-with-code', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + accountToken
+                },
+                body: JSON.stringify({ code: codeInput.value })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showError(data.message || "Code invalide.");
+                return;
+            }
+            activateSessionAndRedirect(data);
+        } catch (err) {
+            showError("Erreur réseau.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Rejoindre';
+        }
+    });
+
+    // Déconnexion depuis le hub
+    hubLogoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('tradelab_account_token');
+        localStorage.removeItem('tradelab_student_account');
+        localStorage.removeItem('tradelab_token');
+        localStorage.removeItem('tradelab_participant');
+        localStorage.removeItem('tradelab_active_session_id');
+        localStorage.removeItem('tradelab_active_session_name');
+        sessionsHub.classList.add('hidden');
+        authBox.classList.remove('hidden');
+    });
 });
 
 
@@ -1848,7 +2024,6 @@ async function initPortfolio() {
             [o.commentaire]
         ]), 7, 'Aucune opération.');
 
-
         const liste = document.querySelector('.journal-list');
         if (liste) {
             liste.replaceChildren();
@@ -1904,7 +2079,6 @@ async function initPortfolio() {
         console.error('[portefeuille]', err);
         vide('Erreur de chargement.');
     }
-
 }
 
 
@@ -1943,7 +2117,6 @@ document.addEventListener('click', async (e) => {
         return alert("Vous n'êtes pas connecté à une session.");
     }
 
-    // -------- verification vente --------
     const possede = getPositionQuantite(ticker);
 
     if (!isBuy && possede <= 0) {
@@ -2438,7 +2611,6 @@ const StudentWorkspace = {
             : String(participant.sessionId || participant.session_id || 'default');
         this.studentName = participant.name;
 
-        // 1. Charge immédiatement la watchlist de cet élève depuis le navigateur
         try {
             const cached = localStorage.getItem(this.getStorageKey());
             if (cached) this.watchlist = JSON.parse(cached);
@@ -2470,7 +2642,6 @@ const StudentWorkspace = {
             return;
         }
 
-        // Ne remplace jamais la watchlist locale par un tableau vide []
         if (Array.isArray(data) && data.length > 0) {
             const merged = new Map(this.watchlist.map(w => [w.symbol, w]));
             data.forEach(w => merged.set(w.symbol, w));
@@ -2747,6 +2918,20 @@ const dico = {
 
   // ----- Connexion / Rejoindre / Admin -----
   "Rejoindre une session": "Join a session",
+  "Connexion étudiant": "Student login",
+  "Première inscription": "First registration",
+  "Accès étudiant": "Student access",
+  "Numéro étudiant": "Student number",
+  "Mot de passe": "Password",
+  "Créer mon accès étudiant": "Create my student account",
+  "Prénom et Nom": "First and Last name",
+  "Choisir un mot de passe": "Choose a password",
+  "Créer mon compte": "Create my account",
+  "Mes Sessions": "My Sessions",
+  "Sessions déjà rejointes": "Previously joined sessions",
+  "Rejoindre une nouvelle session": "Join a new session",
+  "Rejoindre": "Join",
+  "Reprendre": "Resume",
   "Code de session": "Session code",
   "Valider le code": "Validate code",
   "Commencer la simulation": "Start simulation",
@@ -2949,7 +3134,6 @@ function traduirePage(langue) {
     }
   }
 
-  // 2. Attributs placeholder et title
   document.querySelectorAll("[placeholder]").forEach(el => {
     if (el.dataset.origPlaceholder === undefined) el.dataset.origPlaceholder = el.placeholder;
     const en = trouverTraduction(el.dataset.origPlaceholder.trim());
