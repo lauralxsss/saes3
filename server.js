@@ -301,6 +301,50 @@ app.post('/api/admin/sessions/:id/close', wrap(async (req, res) => {
     res.json({ success: true, message: "Session clôturée avec succès." });
 }));
 
+app.post('/api/admin/students/:studentNumber/reset-password', wrap(async (req, res) => {
+    const rawNum = String(req.params.studentNumber || '').replace(/\s+/g, '');
+    const newPassword = String(req.body.newPassword || '');
+
+    if (!isValidStudentNumber(rawNum)) {
+        return res.status(400).json({
+            success: false,
+            message: "Numéro étudiant invalide (8 chiffres requis, ex : 12402285)."
+        });
+    }
+    if (newPassword.length < 4) {
+        return res.status(400).json({
+            success: false,
+            message: "Le nouveau mot de passe doit contenir au moins 4 caractères."
+        });
+    }
+
+    const { data: student, error: errFind } = await supabase
+        .from('tl_students')
+        .select('student_number, name')
+        .eq('student_number', rawNum)
+        .maybeSingle();
+    if (errFind) throw errFind;
+
+    if (!student) {
+        return res.status(404).json({
+            success: false,
+            message: `Aucun compte étudiant trouvé pour le numéro ${rawNum}.`
+        });
+    }
+
+    const { error: errUpdate } = await supabase
+        .from('tl_students')
+        .update({ password_hash: hashPassword(newPassword) })
+        .eq('student_number', rawNum);
+    if (errUpdate) throw errUpdate;
+
+    console.log(`🔑 Mot de passe réinitialisé par le professeur pour ${student.name} (${rawNum})`);
+    res.json({
+        success: true,
+        message: `Mot de passe mis à jour pour ${student.name} (${rawNum}).`
+    });
+}));
+
 
 // ==========================================
 // OUTILS MOTS DE PASSE & NUMÉRO ÉTUDIANT

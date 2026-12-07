@@ -797,7 +797,7 @@ function initLeaderboard() {
 }
 
 // ==========================================
-// 5. GESTION DE L'ESPACE ADMIN (Sessions & Codes)
+// 5. GESTION DE L'ESPACE ADMIN (Sessions, Codes & MDP Étudiants)
 // ==========================================
 
 async function loginProf(password) {
@@ -834,6 +834,83 @@ async function adminFetch(url, options = {}) {
     return res;
 }
 
+function openResetStudentPwdModal(prefillEtu = '') {
+    let modal = document.getElementById('reset-student-pwd-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'reset-student-pwd-modal';
+        modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px;';
+        modal.innerHTML = `
+            <div style="background: #151924; border: 1px solid #2A2E39; border-radius: 12px; padding: 24px; width: 100%; max-width: 420px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3 style="color: #fff; margin: 0; font-size: 1.15rem;">
+                        <i class="fa-solid fa-key" style="color: #22C55E; margin-right: 8px;"></i>Réinitialiser un mot de passe
+                    </h3>
+                    <button type="button" id="close-reset-pwd-modal" style="background: none; border: none; color: #94A3B8; font-size: 1.2rem; cursor: pointer;">&times;</button>
+                </div>
+                <form id="reset-student-pwd-form">
+                    <div style="margin-bottom: 14px;">
+                        <label style="display: block; color: #CBD5E1; font-size: 0.85rem; margin-bottom: 6px;">Numéro étudiant (8 chiffres)</label>
+                        <input type="text" id="reset-etu-input" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="Ex : 12402285" required
+                               style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #2A2E39; background: #0E1117; color: #fff;">
+                    </div>
+                    <div style="margin-bottom: 18px;">
+                        <label style="display: block; color: #CBD5E1; font-size: 0.85rem; margin-bottom: 6px;">Nouveau mot de passe</label>
+                        <input type="text" id="reset-new-pwd-input" minlength="4" placeholder="4 caractères minimum (ex : 1234)" required
+                               style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #2A2E39; background: #0E1117; color: #fff;">
+                    </div>
+                    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                        <button type="button" id="cancel-reset-pwd-btn" class="btn-outline" style="padding: 8px 14px;">Annuler</button>
+                        <button type="submit" id="confirm-reset-pwd-btn" class="btn-primary" style="padding: 8px 16px;">Enregistrer</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const closeModal = () => modal.classList.add('hidden');
+        modal.querySelector('#close-reset-pwd-modal').addEventListener('click', closeModal);
+        modal.querySelector('#cancel-reset-pwd-btn').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        modal.querySelector('#reset-student-pwd-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const etu = modal.querySelector('#reset-etu-input').value.replace(/\s+/g, '');
+            const newPassword = modal.querySelector('#reset-new-pwd-input').value;
+            const submitBtn = modal.querySelector('#confirm-reset-pwd-btn');
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Enregistrement...';
+
+            try {
+                const res = await adminFetch(`/api/admin/students/${encodeURIComponent(etu)}/reset-password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newPassword })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    alert(`✅ ${data.message}`);
+                    modal.querySelector('#reset-student-pwd-form').reset();
+                    closeModal();
+                } else {
+                    alert(`❌ ${data.message || "Erreur lors de la réinitialisation."}`);
+                }
+            } catch (err) {
+                alert("Erreur de communication avec le serveur.");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Enregistrer';
+            }
+        });
+    }
+
+    modal.querySelector('#reset-etu-input').value = prefillEtu;
+    modal.querySelector('#reset-new-pwd-input').value = '';
+    modal.classList.remove('hidden');
+    (prefillEtu ? modal.querySelector('#reset-new-pwd-input') : modal.querySelector('#reset-etu-input')).focus();
+}
+
 function initAdminSessions() {
     const container = document.getElementById('sessions-container');
     if (!container) return;
@@ -854,6 +931,16 @@ function initAdminSessions() {
 
     if (openModalBtn && createModal) {
         openModalBtn.addEventListener('click', () => createModal.classList.remove('hidden'));
+    }
+    if (openModalBtn && !document.getElementById('open-reset-pwd-btn')) {
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.id = 'open-reset-pwd-btn';
+        resetBtn.className = 'btn-outline';
+        resetBtn.style.marginLeft = '10px';
+        resetBtn.innerHTML = '<i class="fa-solid fa-key"></i> Réinitialiser un MDP';
+        resetBtn.addEventListener('click', () => openResetStudentPwdModal());
+        openModalBtn.parentNode.insertBefore(resetBtn, openModalBtn.nextSibling);
     }
     if (closeModalBtn && createModal) {
         closeModalBtn.addEventListener('click', () => createModal.classList.add('hidden'));
@@ -933,9 +1020,15 @@ function renderAdminSessions(sessions) {
         let studentsHtml = '';
         if (session.participants && session.participants.length > 0) {
             studentsHtml = session.participants.map(p => `
-                <div class="student-row-item">
+                <div class="student-row-item" style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
                     <span><strong>${p.name}</strong> <span class="text-secondary">(${p.studentNumber || p.email || 'N/A'})</span></span>
-                    <span class="num-font">${new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(p.value)}</span>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="num-font">${new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(p.value)}</span>
+                        ${p.studentNumber ? `
+                        <button type="button" class="btn-outline reset-etu-btn" data-etu="${p.studentNumber}" title="Réinitialiser le mot de passe" style="padding: 3px 7px; font-size: 0.75rem;">
+                            <i class="fa-solid fa-key"></i>
+                        </button>` : ''}
+                    </div>
                 </div>
             `).join('');
         } else {
@@ -994,6 +1087,12 @@ function renderAdminSessions(sessions) {
                 closeSession(closeBtn.getAttribute('data-id'));
             });
         }
+
+        card.querySelectorAll('.reset-etu-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                openResetStudentPwdModal(btn.getAttribute('data-etu'));
+            });
+        });
 
         container.appendChild(card);
     });
