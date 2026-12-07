@@ -1072,6 +1072,67 @@ app.get('/api/market/chart/:ticker', async (req, res) => {
 
     res.json({ success: true, prices });
 });
+// PALMARÈS DU JOUR (cours réels, cache de 5 min)
+// ==========================================
+const MOVERS_TICKERS = [
+    { ticker: 'AAPL',   nom: 'Apple' },
+    { ticker: 'MSFT',   nom: 'Microsoft' },
+    { ticker: 'TSLA',   nom: 'Tesla' },
+    { ticker: 'AMZN',   nom: 'Amazon' },
+    { ticker: 'NVDA',   nom: 'NVIDIA' },
+    { ticker: 'GOOGL',  nom: 'Alphabet' },
+    { ticker: 'META',   nom: 'Meta' },
+    { ticker: 'NFLX',   nom: 'Netflix' },
+    { ticker: 'MC.PA',  nom: 'LVMH' },
+    { ticker: 'TTE.PA', nom: 'TotalEnergies' },
+    { ticker: 'CAP.PA', nom: 'Capgemini' },
+    { ticker: 'RNO.PA', nom: 'Renault' },
+    { ticker: 'CA.PA',  nom: 'Carrefour' }
+];
+
+async function getQuote(t) {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t.ticker)}?range=1d&interval=1d`;
+    const body = await cachedFetch(`quote-${t.ticker}`, url, 5 * 60e3);
+    const meta = JSON.parse(body)?.chart?.result?.[0]?.meta;
+
+    const prix = meta?.regularMarketPrice;
+    const veille = meta?.previousClose ?? meta?.chartPreviousClose;
+    if (!Number.isFinite(prix) || !Number.isFinite(veille) || veille <= 0) {
+        throw new Error(`Données incomplètes pour ${t.ticker}`);
+    }
+    return {
+        ticker: t.ticker,
+        nom: t.nom,
+        prix,
+        devise: meta.currency,
+        variation: ((prix - veille) / veille) * 100
+    };
+}
+
+app.get('/api/movers', async (req, res) => {
+    try {
+        const results = await Promise.allSettled(MOVERS_TICKERS.map(getQuote));
+        results.forEach(r => {
+            if (r.status === 'rejected') console.error('⚠️ Cours indisponible :', r.reason.message);
+        });
+
+        const quotes = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+        if (quotes.length < 6) throw new Error(`Seulement ${quotes.length} cours récupérés`);
+
+        quotes.sort((a, b) => b.variation - a.variation);
+        const n = Math.min(3, Math.floor(quotes.length / 2));
+
+        res.json({
+            gainers: quotes.slice(0, n),
+            losers: quotes.slice(-n).reverse(),
+            updatedAt: new Date().toISOString()
+        });
+    } catch (e) {
+        console.error('Erreur /api/movers :', e.message);
+        res.status(502).json({ message: "Impossible de récupérer le palmarès." });
+    }
+});
+
 
 // ==========================================
 // ROUTE CATCH-ALL (DOIT TOUJOURS ÊTRE EN DERNIER)
