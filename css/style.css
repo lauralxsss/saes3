@@ -862,3 +862,4 @@ html.tresgrand { font-size: 150%; }
 @media (max-width: 500px) {
     .ligne-param { flex-direction: column; align-items: flex-start; }
 }
+

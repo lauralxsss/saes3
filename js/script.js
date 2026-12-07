@@ -101,6 +101,37 @@ async function fetchFrenchNews() {
     }
 }
 
+function initTradingViewCalendar() {
+    const container = document.getElementById('tv-eco-calendar');
+    if (!container) return;
+
+    const r = typeof lireReglages === 'function' ? lireReglages() : { theme: 'sombre', langue: 'fr' };
+    const colorTheme = r.theme === 'clair' ? 'light' : 'dark';
+    const locale = r.langue === 'en' ? 'en' : 'fr';
+    const stateKey = `${colorTheme}-${locale}`;
+
+    // Évite de recharger l'iframe si le thème et la langue n'ont pas changé
+    if (container.dataset.tvState === stateKey) return;
+    container.dataset.tvState = stateKey;
+
+    container.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
+    script.async = true;
+    script.textContent = JSON.stringify({
+        colorTheme: colorTheme,
+        isTransparent: true,
+        width: "100%",
+        height: "420",
+        locale: locale,
+        importanceFilter: "0,1",
+        countryFilter: "us,eu,fr,de,gb"
+    });
+
+    container.appendChild(script);
+}
 
 // ==========================================
 // 3. SIMULATEUR DE MARCHÉ (Effet Flash)
