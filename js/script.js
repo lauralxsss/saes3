@@ -101,45 +101,6 @@ async function fetchFrenchNews() {
     }
 }
 
-// ==========================================
-// PALMARÈS DU JOUR (Page d'accueil)
-// ==========================================
-async function loadMovers() {
-    const winnersList = document.getElementById('movers-winners');
-    const losersList = document.getElementById('movers-losers');
-    if (!winnersList || !losersList) return;
-
-    const symboles = { EUR: '€', USD: '$', GBP: '£', CHF: 'CHF', JPY: '¥' };
-
-    const rendu = (liste) => liste.map(q => {
-        const up = q.variation >= 0;
-        const prix = q.prix.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const devise = symboles[q.devise] || q.devise || '';
-        return `
-            <li>
-                <div class="mover-info"><strong>${q.nom}</strong> <span>${q.ticker}</span></div>
-                <div class="mover-price">${prix} ${devise}
-                    <span class="${up ? 'change-up' : 'change-down'} no-tick">${up ? '+' : ''}${q.variation.toFixed(2)}%</span>
-                </div>
-            </li>`;
-    }).join('');
-
-    try {
-        const response = await fetch('/api/movers');
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json();
-
-        winnersList.innerHTML = rendu(data.gainers);
-        losersList.innerHTML = rendu(data.losers);
-    } catch (error) {
-        console.error('Erreur palmarès :', error);
-        const msg = '<li style="color: #EF4444; font-size: 0.9rem;">Cours indisponibles pour le moment.</li>';
-        winnersList.innerHTML = msg;
-        losersList.innerHTML = msg;
-    }
-    if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
-}
-
 function initTradingViewCalendar() {
     const container = document.getElementById('tv-eco-calendar');
     if (!container) return;
@@ -192,7 +153,7 @@ function flashElement(element, isUp) {
 
 function tickMarket() {
     if (!isLive) return;
-    const changeElements = document.querySelectorAll('.change-up:not(.no-tick), .change-down:not(.no-tick)');
+    const changeElements = document.querySelectorAll('.change-up, .change-down');
     const elementsToTick = Array.from(changeElements).sort(() => 0.5 - Math.random()).slice(0, 3);
 
     elementsToTick.forEach(el => {
