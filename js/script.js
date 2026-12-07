@@ -133,7 +133,7 @@ function initTradingViewCalendar() {
 }
 
 // ==========================================
-// 3. SIMULATEUR DE MARCHÉ (Effet Flash)
+// 3. SIMULATEUR DE MARCHÉ (Effet Flash & Yahoo Finance)
 // ==========================================
 let marketInterval;
 let isLive = false;
@@ -168,47 +168,63 @@ function tickMarket() {
         }
     });
 }
+
+function applyLiveQuotes(quotes) {
+    if (!quotes || Object.keys(quotes).length === 0) return;
+
+    if (marketInterval) {
+        clearInterval(marketInterval);
+        isLive = false;
+    }
+
+    ['actions', 'indices', 'devises'].forEach(categorie => {
+        (marketData[categorie] || []).forEach(item => {
+            const q = quotes[item.ticker];
+            if (!q) return;
+
+            const oldPrice = item.prix;
+            item.prix = q.price;
+            item.hist['1J'] = (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '%';
+
+            const card = document.getElementById(`trader-${item.ticker}`);
+            if (card) {
+                const priceEl = card.querySelector('.stock-card__price');
+                if (priceEl) {
+                    priceEl.textContent = `${formatPrice(item.prix)} ${item.devise}`;
+                    if (oldPrice !== item.prix) flashElement(priceEl, item.prix > oldPrice);
+                }
+            }
+        });
+    });
+
+    [
+        ['actions-container-TEI', marketData.actions],
+        ['indices-container', marketData.indices],
+        ['devises-container', marketData.devises]
+    ].forEach(([id, list]) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = list.map(createCard).join('');
+    });
+
+    if (typeof refreshWatchlistStars === 'function') refreshWatchlistStars();
+    if (typeof window.renderHomeWorkspace === 'function') window.renderHomeWorkspace();
+    if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
+}
+
 async function syncYahooMarketData() {
     try {
         const res = await fetch('/api/market/all');
         if (!res.ok) return;
         const json = await res.json();
-        if (!json.success || !json.quotes) return;
-
-        ['actions', 'indices', 'devises'].forEach(categorie => {
-            (marketData[categorie] || []).forEach(item => {
-                const q = json.quotes[item.ticker];
-                if (!q) return;
-
-                item.prix = q.price;
-                item.hist['1J'] = (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '%';
-                if (q.peRatio && item.per) item.per = String(q.peRatio);
-
-                // Met à jour la carte détaillée si elle est affichée à l'écran
-                const card = document.getElementById(`trader-${item.ticker}`);
-                if (card) {
-                    const priceEl = card.querySelector('.stock-card__price');
-                    if (priceEl) priceEl.textContent = `${formatPrice(item.prix)} ${item.devise}`;
-                }
-            });
-        });
-
-        const containers = [
-            ['actions-container-TEI', marketData.actions],
-            ['indices-container', marketData.indices],
-            ['devises-container', marketData.devises]
-        ];
-        containers.forEach(([id, list]) => {
-            const el = document.getElementById(id);
-            if (el) el.innerHTML = list.map(createCard).join('');
-        });
-
-        if (typeof refreshWatchlistStars === 'function') refreshWatchlistStars();
-        if (typeof window.renderHomeWorkspace === 'function') window.renderHomeWorkspace();
-        if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
+        if (json.success && json.quotes) applyLiveQuotes(json.quotes);
     } catch (err) {
         console.warn('Synchronisation Yahoo ignorée (mode secours actif) :', err);
     }
+}
+
+if (typeof io !== 'undefined') {
+    const marketSocket = io();
+    marketSocket.on('market:update', applyLiveQuotes);
 }
 
 // =======================
