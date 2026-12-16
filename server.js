@@ -797,24 +797,11 @@ app.get('/api/student/portfolio', verifierJeton, wrap(async (req, res) => {
         series.push({ date: o.created_at, value: capital + realise });
     });
 
-    const ouvertes = Object.values(positions).filter(p => p.quantite > 0);
-    const dernierPrix = {};
-    if (ouvertes.length) {
-        const { data: derniers } = await supabase
-            .from('tl_orders').select('symbole, prix')
-            .in('participant_id', tous.map(p => p.id))
-            .in('symbole', ouvertes.map(p => p.symbole))
-            .eq('statut', 'execute')
-            .order('created_at', { ascending: false })
-            .limit(1000);
-        (derniers || []).forEach(o => {
-            if (!(o.symbole in dernierPrix)) dernierPrix[o.symbole] = Number(o.prix);
-        });
-    }
+    const ouvertes = Object.values(positions).filter(p => p.quantite > 0); 
 
     const lignes = ouvertes.map(p => {
         const prixAchat = p.cout / p.quantite;
-        const prixActuel = dernierPrix[p.symbole] ?? prixAchat;
+        const prixActuel = liveQuotesCache[p.symbole]?.price ?? prixAchat;
         const valeur = p.quantite * prixActuel;
         return {
             symbole: p.symbole,
