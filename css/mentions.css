@@ -1,0 +1,6 @@
+.mentions-legales a { color: var(--color-primary); text-decoration: none; transition: filter 0.2s; }
+.mentions-legales a:hover { filter: brightness(1.2); }
+.mentions-legales h1, .mentions-legales h2, .mentions-legales h3 { color: #fff; }
+.mentions-legales #mentions-legales, .mentions-legales #cgu, .mentions-legales #rgpd { scroll-margin-top: 80px; }
+.mentions-legales .contest-banner { margin-bottom: 2em; }
+.mentions-legales .preview-details { margin-left: auto; margin-right: auto; width: 70%; }
