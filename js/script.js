@@ -187,8 +187,7 @@ function applyLiveQuotes(quotes) {
             item.hist['1J'] = (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '%';
             if (q.peRatio && item.per) item.per = String(q.peRatio);
 
-            const safeTicker = String(item.ticker).replace(/[^A-Za-z0-9]/g, '-');
-            const card = document.getElementById(`trader-${safeTicker}`);
+            const card = document.getElementById(`trader-${item.ticker}`);
             if (card) {
                 const priceEl = card.querySelector('.stock-card__price');
                 if (priceEl) {
@@ -300,31 +299,6 @@ const marketData = {
     ]
 };
 
-// ==========================================
-// Mapping catégorie -> URL de destination
-// ==========================================
-const CATEGORY_ROUTES = {
-    actions: '/trader-et-investir/actions/',
-    indices: '/trader-et-investir/indices/',
-    devises: '/trader-et-investir/devises/'
-};
-
-function getCategoryFromTicker(ticker) {
-    const t = String(ticker || '');
-    if (t.includes('/')) return 'devises';
-    if (t.startsWith('^')) return 'indices';
-    return 'actions';
-}
-
-function getTraderUrl(item, category) {
-    const cat = category || getCategoryFromTicker(item.ticker);
-    const base = CATEGORY_ROUTES[cat] || CATEGORY_ROUTES.actions;
-    return `${base}#trader-${safeTickerId(item.ticker)}`;
-}
-function safeTickerId(ticker) {
-    return String(ticker).replace(/[^A-Za-z0-9]/g, '-');
-}
-
 function genererCartesModernes(donnees, containerId) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -347,14 +321,13 @@ function genererCartesModernes(donnees, containerId) {
                 <div><span>1 Jour:</span> ${formatVariation(actif.hist["1J"])}</div>
                 <div><span>1 Mois:</span> ${formatVariation(actif.hist["1M"])}</div>
             </div>
-            <a href="" class="btn-trade">Trader ${actif.ticker}</a>
+            <a href="#" class="btn-trade">Trader ${actif.ticker}</a>
         `;
         container.appendChild(card);
     });
 }
 
-function createCard(item, category) {
-    const url = getTraderUrl(item, category);
+function createCard(item) {
     return `
         <div class="card" style="box-shadow: none !important;">
             <div class="card-header">
@@ -373,7 +346,7 @@ function createCard(item, category) {
                 <div><span>7J:</span> <span class="${getChangeClass(item.hist['7J'])}">${item.hist['7J']}</span></div>
                 <div><span>6M:</span> <span class="${getChangeClass(item.hist['6M'])}">${item.hist['6M']}</span></div>
             </div>
-            <a href="${url}" class="btn-trade">Trader ${item.ticker}</a>
+            <a href="#trader-${item.ticker}" class="btn-trade">Trader ${item.ticker}</a>
         </div>
     `;
 }
@@ -610,7 +583,7 @@ function createCardHTML(action) {
     `).join('');
 
     return `
-        <article class="stock-card" id="trader-${safeTickerId(action.ticker)}" data-symbol="${action.ticker}">
+        <article class="stock-card" id="trader-${action.ticker}" data-symbol="${action.ticker}">
             <header class="stock-card__header">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;">
         <h2 class="stock-card__name">${action.nom} (${action.ticker})</h2>
@@ -629,7 +602,7 @@ function createCardHTML(action) {
                 <div class="stock-chart__periods" role="group" aria-label="Période du graphique">
                     ${periods}
                 </div>
-                <div class="stock-chart__canvas" id="chart-${safeTickerId(action.ticker)}">
+                <div class="stock-chart__canvas" id="chart-${action.ticker}">
                     ${createChartHTML(getSeries(action.chartData, DEFAULT_PERIOD), DEFAULT_PERIOD, action.devise)}
                 </div>
             </section>
@@ -656,7 +629,7 @@ function buildActionsNav(actions) {
 
     list.innerHTML = actions.map(a => `
         <li>
-            <a class="actions-nav__link" href="#trader-${String(a.ticker).replace(/[^A-Za-z0-9]/g, '-')}">
+            <a class="actions-nav__link" href="#trader-${a.ticker}">
                 <span class="actions-nav__ticker">${a.ticker}</span>${a.nom}
             </a>
         </li>
@@ -2054,7 +2027,6 @@ async function initPortfolio() {
     const dateHeure = (iso) => new Date(iso).toLocaleDateString('fr-FR') + ' ' + new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
     const $ = (id) => document.getElementById(id);
     let series = [];
-    let donnees = null;
     let jours = 365;
 
     function set(id, texte, classe) {
@@ -2141,7 +2113,6 @@ async function initPortfolio() {
     }
     
     function afficher(d) {
-        donnees = d;
         const gain = d.totalValue - d.capital;
         const gainPct = d.capital > 0 ? (gain / d.capital) * 100 : 0;
         const classe = gain >= 0 ? 'gain' : 'perte';
@@ -2205,75 +2176,6 @@ async function initPortfolio() {
             });
         }
         if (typeof traduirePage === 'function') traduirePage(lireReglages().langue);
-    }
-
-    // Commentaires sur les opérations 
-    const dialogue = $('dialogCommentaire');
-    const choixOperation = $('commentaireOperation');
-    const champTexte = $('commentaireTexte');
-    const erreurCommentaire = $('commentaireErreur');
-
-    function libelleOperation(o) {
-        return dateHeure(o.date) + ' - ' + (o.side === 'buy' ? 'Achat' : 'Vente') + ' ' +
-               o.quantite + ' ' + o.symbole + (o.commentaire ? ' (déjà commentée)' : '');
-    }
-
-    function remplirTexte() {
-        const o = donnees.history.find(x => String(x.id) === choixOperation.value);
-        champTexte.value = o ? o.commentaire : '';
-    }
-
-    function ouvrirDialogue() {
-        if (!donnees || !donnees.history.length) {
-            alert('Aucune opération à commenter.');
-            return;
-        }
-        choixOperation.replaceChildren();
-        donnees.history.forEach(o => {
-            const option = el('option', '', libelleOperation(o));
-            option.value = o.id;
-            choixOperation.appendChild(option);
-        });
-        remplirTexte();
-        erreurCommentaire.textContent = '';
-        dialogue.showModal();
-    }
-
-    async function enregistrerCommentaire() {
-        const texte = champTexte.value.trim();
-        if (!texte) {
-            erreurCommentaire.textContent = 'Écris un commentaire avant d\'enregistrer.';
-            return;
-        }
-
-        const token = localStorage.getItem('tradelab_token');
-        try {
-            const res = await fetch('/api/student/orders/' + encodeURIComponent(choixOperation.value) + '/comment', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                body: JSON.stringify({ commentaire: texte })
-            });
-            const json = await res.json();
-            if (!res.ok || !json.success) {
-                erreurCommentaire.textContent = json.message || 'Impossible d\'enregistrer le commentaire.';
-                return;
-            }
-
-            const o = donnees.history.find(x => String(x.id) === choixOperation.value);
-            if (o) o.commentaire = texte;
-            dialogue.close();
-            afficher(donnees);
-        } catch (err) {
-            console.error('[commentaire]', err);
-            erreurCommentaire.textContent = 'Erreur d\'enregistrement.';
-        }
-    }
-
-    if (dialogue && $('btnAjouterCommentaire')) {
-        $('btnAjouterCommentaire').addEventListener('click', ouvrirDialogue);
-        choixOperation.addEventListener('change', remplirTexte);
-        $('btnCommentaireEnregistrer').addEventListener('click', enregistrerCommentaire);
-        $('btnCommentaireAnnuler').addEventListener('click', () => dialogue.close());
     }
 
     document.querySelectorAll('.time-btn').forEach(btn => {
@@ -3077,7 +2979,6 @@ const dico = {
   "Accueil": "Home",
   "Trader & Investir": "Trade & Invest",
   "Actions": "Stocks",
-  "Actus" : "News",
   "Indices": "Indices",
   "Devises": "Currencies",
   "Portefeuille": "Portfolio",

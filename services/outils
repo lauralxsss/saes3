@@ -1,0 +1,68 @@
+const crypto = require('crypto');
+
+const erreur = (res, code, message) => res.status(code).json({ success: false, message });
+
+const wrap = (fn) => (req, res) =>
+    fn(req, res).catch((e) => {
+        console.error(" Erreur :", e);
+        erreur(res, 500, "Erreur serveur.");
+    });
+
+function toParticipant(p) {
+    return {
+        id: p.id,
+        studentNumber: p.student_number || null,
+        name: p.name,
+        email: p.email,
+        value: Number(p.value),
+        cash: Number(p.cash),
+        positions: p.positions,
+        status: p.status
+    };
+}
+
+function toSession(s, participants = []) {
+    return {
+        id: s.id,
+        name: s.name,
+        code: s.code,
+        startDate: s.start_date,
+        endDate: s.end_date,
+        initialCapital: Number(s.initial_capital),
+        adminId: s.admin_id,
+        isActive: s.is_active,
+        participants: participants.map(toParticipant)
+    };
+}
+
+function generateSecureCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[crypto.randomInt(chars.length)];
+    return code;
+}
+
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+    if (!stored || !stored.includes(':')) return false;
+    const [salt, key] = stored.split(':');
+    const keyBuffer = Buffer.from(key, 'hex');
+    const derivedKey = crypto.scryptSync(password, salt, 64);
+    return keyBuffer.length === derivedKey.length && crypto.timingSafeEqual(keyBuffer, derivedKey);
+}
+
+function isValidStudentNumber(num) {
+    return /^[12](1[89]|2[0-7])\d{5}$/.test(num);
+}
+
+const MSG_NUM_INVALIDE = "Numéro étudiant invalide (8 chiffres requis, ex : 12402285).";
+
+module.exports = {
+    erreur, wrap, toParticipant, toSession, generateSecureCode,
+    hashPassword, verifyPassword, isValidStudentNumber, MSG_NUM_INVALIDE
+};
