@@ -2,14 +2,20 @@
 // 7. INITIALISATION GLOBALE DU SITE
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
-    updateAuthUI();
-    traduirePage(lireReglages().langue);
-    fetchFrenchNews();
-    initTradingViewCalendar();
-    syncYahooMarketData();
-    setInterval(syncYahooMarketData, 60000);
-    isLive = true;
-    marketInterval = setInterval(tickMarket, 2000);
+   if (typeof updateAuthUI === 'function') updateAuthUI();
+    if (typeof traduirePage === 'function' && typeof lireReglages === 'function') {
+        traduirePage(lireReglages().langue);
+    }
+    if (typeof fetchFrenchNews === 'function') fetchFrenchNews();
+    if (typeof initTradingViewCalendar === 'function') initTradingViewCalendar();
+    if (typeof syncYahooMarketData === 'function') {
+        syncYahooMarketData();
+        setInterval(syncYahooMarketData, 60000);
+    }
+    if (typeof tickMarket === 'function') {
+        isLive = true;
+        marketInterval = setInterval(tickMarket, 2000);
+    }
     
     const actionsContainerTEI = document.getElementById('actions-container-TEI');
     const actionsContainer = document.getElementById('actions-container');
@@ -37,8 +43,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (indicesContainer) indicesContainer.innerHTML = marketData.indices.map(createCard).join('');
     if (devisesContainer) devisesContainer.innerHTML = marketData.devises.map(createCard).join('');
 
-    traduirePage(lireReglages().langue);
-    initialiserCarrousels();
+    if (typeof traduirePage === 'function' && typeof lireReglages === 'function') {
+        traduirePage(lireReglages().langue);
+    }
+    if (typeof initialiserCarrousels === 'function') initialiserCarrousels();
 
     if (document.getElementById('leaderboard-body')) {
         initLeaderboard();

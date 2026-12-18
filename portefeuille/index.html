@@ -4,11 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mon Portefeuille - TradeLab</title>
+    <script src="/js/core/theme-init.js"></script>
     <link href="/css/style.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" defer></script>
     <link rel="icon" type="image/png" href="/favicons/favicon-96x96.png?v=20260928" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg?v=20260928" />
     <link rel="shortcut icon" href="/favicons/favicon.ico?v=20260928" />
@@ -19,7 +20,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="/js/script.js" defer></script>
     <!-- tag meta pour le SEO -->
     <link rel="canonical" href="https://saes3.onrender.com/portefeuille/">
     <meta name="twitter:card" content="summary">
@@ -58,6 +58,20 @@
         "url": "https://saes3.onrender.com/portefeuille/"
     }
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/js/core/supabase.js" defer></script>
+    <script src="/js/core/settings.js" defer></script>
+    <script src="/js/core/auth-ui.js" defer></script>
+    <script src="/js/core/scroll-top.js" defer></script>
+    <script src="/js/market/market-data.js" defer></script>
+    <script src="/js/market/market-cards.js" defer></script>
+    <script src="/js/market/market-details.js" defer></script>
+    <script src="/js/market/market-live.js" defer></script>
+    <script src="/js/student/workspace.js" defer></script>
+    <script src="/js/student/portfolio.js" defer></script>
+    <script src="/js/admin/admin-live.js" defer></script>
+    <script src="/js/script.js" defer></script>
 </head>
 <body>
     <nav class="navbar">
@@ -334,7 +348,5 @@
             <button type="button" id="btnCommentaireEnregistrer" class="btn-primary">Enregistrer</button>
         </div>
     </dialog>
-
-    <script src="/socket.io/socket.io.js"></script>
 </body>
 </html>

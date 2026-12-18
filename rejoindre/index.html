@@ -10,10 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <script src="/js/core/theme-init.js"></script>
     <link href="/css/style.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/socket.io/socket.io.js" defer></script>
-    <script src="/js/script.js" defer></script>
 
     <!-- tag meta pour le SEO -->
     <link rel="canonical" href="https://saes3.onrender.com/rejoindre/">
@@ -53,6 +51,25 @@
         "url": "https://saes3.onrender.com/rejoindre/"
     }
     </script>
+
+    <!-- Dépendances externes -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
+
+    <!-- Core -->
+    <script src="/js/core/supabase.js" defer></script>
+    <script src="/js/core/settings.js" defer></script>
+    <script src="/js/core/auth-ui.js" defer></script>
+    <script src="/js/core/scroll-top.js" defer></script>
+
+    <!-- Élève -->
+    <script src="/js/student/student-auth.js" defer></script>
+
+    <!-- Admin -->
+    <script src="/js/admin/admin-live.js" defer></script>
+
+    <!-- Point d'entrée -->
+    <script src="/js/script.js" defer></script>
 </head>
 <body class="pro-layout auth-body">
     <nav class="navbar">
@@ -187,6 +204,5 @@
         </div>
         <div class="footer-bottom">&copy; 2026 SAE Simulateur Boursier - Équipe 4. Projet étudiant.</div>
     </footer>
-
 </body>
 </html>

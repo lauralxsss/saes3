@@ -54,10 +54,15 @@
         "url": "https://saes3.onrender.com/classement"
     }
     </script>
+    <script src="/js/core/supabase.js" defer></script>
+    <script src="/js/core/settings.js" defer></script>
+    <script src="/js/core/auth-ui.js" defer></script>
+    <script src="/js/core/scroll-top.js" defer></script>
+    <script src="/js/pages/leaderboard.js" defer></script>
+    <script src="/js/script.js" defer></script>
 </head>
 <body class="pro-layout">
     
-    <!-- TA NAVBAR EXACTE -->
     <nav class="navbar">
         <div class="nav-logo" onclick="window.location.href='/index.html'" style="cursor: pointer;"><img src="/favicons/favicon-96x96.png" sizes="96x96" width="20%"> TradeLab</div>
         
@@ -93,12 +98,9 @@
             </div>
         </header>
 
-        <!-- TOP 3 DYNAMIQUE (Caché si 0 joueur) -->
         <section id="top3-section" class="top3-container hidden">
-            <!-- Injecté par JS s'il y a des joueurs -->
         </section>
 
-        <!-- ZONE DE RECHERCHE -->
         <div class="table-controls">
             <div class="search-box">
                 <i class="fa-solid fa-magnifying-glass"></i>
@@ -109,7 +111,6 @@
             </div>
         </div>
 
-        <!-- TABLEAU PRINCIPAL -->
         <div class="table-wrapper">
             <table class="fin-table" id="leaderboard-table">
                 <thead>
@@ -123,7 +124,6 @@
                     </tr>
                 </thead>
                 <tbody id="leaderboard-body">
-                    <!-- Injecté par JS -->
                 </tbody>
             </table>
             
@@ -134,7 +134,6 @@
             </div>
         </div>
 
-        <!-- PAGINATION -->
         <div class="pagination-controls">
             <button class="page-btn" id="btn-prev" disabled>Précédent</button>
             <div class="page-numbers" id="page-numbers">

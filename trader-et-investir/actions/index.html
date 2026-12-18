@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Actions - TradeLab</title>
+    <script src="/js/core/theme-init.js"></script>
     <link rel="stylesheet" href="/css/style.css">
     <link rel="icon" type="image/png" href="/favicons/favicon-96x96.png?v=20260928" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg?v=20260928" />
@@ -53,6 +54,20 @@
         "url": "https://saes3.onrender.com/trader-et-investir/actions"
     }
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script src="/js/core/supabase.js" defer></script>
+    <script src="/js/core/settings.js" defer></script>
+    <script src="/js/core/auth-ui.js" defer></script>
+    <script src="/js/core/scroll-top.js" defer></script>
+    <script src="/js/market/market-data.js" defer></script>
+    <script src="/js/market/market-cards.js" defer></script>
+    <script src="/js/market/market-details.js" defer></script>
+    <script src="/js/market/market-live.js" defer></script>
+    <script src="/js/student/workspace.js" defer></script>
+    <script src="/js/student/orders.js" defer></script>
+    <script src="/js/admin/admin-live.js" defer></script>
+    <script src="/js/script.js" defer></script>
 </head>
 <body>
     <nav class="navbar">
@@ -105,16 +120,6 @@
     </div>
 
     <main id="actions-container" class="actions-main">
-        <nav class="actions-nav" id="actions-nav" aria-label="Navigation entre les actions">
-            <button type="button" class="actions-nav__toggle" aria-expanded="false" aria-controls="actions-nav-panel" aria-label="Afficher la navigation des actions">
-                <i class="fa-solid fa-bars"></i>
-            </button>
-            <div class="actions-nav__panel" id="actions-nav-panel">
-                <p class="actions-nav__title">Aller à</p>
-                <ul class="actions-nav__list" id="actions-nav-list"></ul>
-            </div>
-        </nav>
-
         <article class="stock-card" data-symbol="ERROR">
             <header class="stock-card__header">
                 <h2 class="stock-card__name">Echec de chargement du fichier JS</h2>
@@ -168,7 +173,5 @@
         </div>
         <div class="footer-bottom">&copy; 2026 SAE Simulateur Boursier - Équipe 4. Projet étudiant.</div>
     </footer>   
-
-    <script src="/js/script.js" defer></script>
 </body>
 </html>
